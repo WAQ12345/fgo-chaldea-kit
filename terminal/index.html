@@ -1,0 +1,3044 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CHALDEAS — 迦勒底灵基解析与战术规划终端 | FGO</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='%2308152c' stroke='%23e8c468' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23e8c468' stroke-width='2'/%3E%3Cellipse cx='32' cy='32' rx='23' ry='8' transform='rotate(-28 32 32)' fill='none' stroke='%23e8c468' stroke-width='1.5'/%3E%3Cellipse cx='32' cy='32' rx='21' ry='7' transform='rotate(32 32 32)' fill='none' stroke='%235ce1ff' stroke-width='1.3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%231a90e2' stroke='%23d2f7ff' stroke-width='1.2'/%3E%3Cpath d='M32 14 L34.5 29.5 L50 32 L34.5 34.5 L32 50 L29.5 34.5 L14 32 L29.5 29.5 Z' fill='%23ffffff'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg-void: #050b18;
+    --bg-deep: #091428;
+    --bg-panel: rgba(13, 27, 54, 0.78);
+    --bg-panel-solid: #0d1b36;
+    --bg-card: rgba(17, 34, 68, 0.65);
+    --cyan-bright: #5ce1ff;
+    --cyan-mid: #22b8e6;
+    --cyan-dim: rgba(92, 225, 255, 0.16);
+    --gold-bright: #f5da8c;
+    --gold-mid: #d4af37;
+    --gold-dark: #8c6b1f;
+    --crimson: #ef4444;
+    --amber: #f59e0b;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+    --text-main: #eaf2ff;
+    --text-sub: #9cb3d9;
+    --text-muted: #647da8;
+    --border-cyan: rgba(92, 225, 255, 0.28);
+    --border-gold: rgba(212, 175, 55, 0.42);
+    --font-display: 'Cinzel', 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+    --font-serif: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+    --font-sans: 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg-void);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+    line-height: 1.55;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(34, 184, 230, 0.18), transparent 65%),
+      radial-gradient(ellipse 60% 45% at 88% 12%, rgba(212, 175, 55, 0.12), transparent 60%),
+      radial-gradient(ellipse 50% 40% at 10% 85%, rgba(56, 189, 248, 0.09), transparent 60%);
+  }
+
+  /* Chaldea Celestial Grid & Starfield Overlay */
+  .chaldea-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .chaldea-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(92, 225, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(92, 225, 255, 0.035) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(circle at 50% 25%, rgba(0,0,0,0.8), transparent 82%);
+  }
+  .astrolabe {
+    position: absolute;
+    top: -180px;
+    right: -180px;
+    width: 720px;
+    height: 720px;
+    opacity: 0.14;
+    animation: spinSlow 110s linear infinite;
+  }
+  .astrolabe-2 {
+    position: absolute;
+    bottom: -240px;
+    left: -200px;
+    width: 620px;
+    height: 620px;
+    opacity: 0.08;
+    animation: spinReverse 140s linear infinite;
+  }
+  @keyframes spinSlow { to { transform: rotate(360deg); } }
+  @keyframes spinReverse { to { transform: rotate(-360deg); } }
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 12px rgba(92, 225, 255, 0.2); }
+    50% { box-shadow: 0 0 24px rgba(92, 225, 255, 0.45); }
+  }
+
+  /* Layout Shell */
+  .app-shell {
+    position: relative;
+    z-index: 1;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px 24px 64px;
+  }
+
+  /* Top Chaldea Header */
+  .hero-header {
+    position: relative;
+    background: linear-gradient(135deg, rgba(13, 29, 60, 0.92), rgba(7, 17, 36, 0.95));
+    border: 1px solid var(--border-gold);
+    border-radius: 4px;
+    padding: 22px 28px;
+    margin-bottom: 18px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(245, 218, 140, 0.25);
+    overflow: hidden;
+    animation: fadeSlideUp 0.55s ease-out both;
+  }
+  .hero-header::before, .hero-header::after {
+    content: '';
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-color: var(--gold-bright);
+    border-style: solid;
+    pointer-events: none;
+  }
+  .hero-header::before { top: 6px; left: 6px; border-width: 2px 0 0 2px; }
+  .hero-header::after { bottom: 6px; right: 6px; border-width: 0 2px 2px 0; }
+
+  .hero-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+  }
+  .brand-block {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .chaldea-emblem {
+    width: 58px;
+    height: 58px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 12px rgba(92, 225, 255, 0.45));
+  }
+  .brand-eyebrow {
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.28em;
+    color: var(--cyan-bright);
+    text-transform: uppercase;
+  }
+  .master-title {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .master-name {
+    font-family: var(--font-serif);
+    font-size: 28px;
+    font-weight: 900;
+    background: linear-gradient(180deg, #fff8dc 0%, #f5da8c 55%, #c99d2e 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.04em;
+  }
+  .master-lv-pill {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, rgba(212, 175, 55, 0.25), rgba(212, 175, 55, 0.08));
+    border: 1px solid var(--gold-mid);
+    color: var(--gold-bright);
+  }
+  .master-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-sub);
+    font-family: var(--font-mono);
+  }
+  .master-meta span b { color: var(--text-main); font-weight: 600; }
+
+  .hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn-chaldea {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    color: var(--gold-bright);
+    background: linear-gradient(180deg, rgba(212, 175, 55, 0.2), rgba(140, 107, 31, 0.14));
+    border: 1px solid var(--border-gold);
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .btn-chaldea:hover {
+    background: linear-gradient(180deg, rgba(212, 175, 55, 0.34), rgba(140, 107, 31, 0.26));
+    box-shadow: 0 0 18px rgba(212, 175, 55, 0.3);
+    transform: translateY(-1px);
+  }
+  .btn-cyan {
+    color: var(--cyan-bright);
+    background: linear-gradient(180deg, rgba(34, 184, 230, 0.2), rgba(14, 70, 115, 0.2));
+    border-color: var(--border-cyan);
+  }
+  .btn-cyan:hover {
+    background: linear-gradient(180deg, rgba(34, 184, 230, 0.34), rgba(14, 70, 115, 0.34));
+    box-shadow: 0 0 18px rgba(92, 225, 255, 0.3);
+  }
+
+  /* Resource Telemetry Strip */
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(92, 225, 255, 0.14);
+  }
+  .tele-card {
+    background: rgba(8, 18, 38, 0.72);
+    border: 1px solid rgba(92, 225, 255, 0.18);
+    border-left: 3px solid var(--cyan-mid);
+    padding: 10px 13px;
+    border-radius: 3px;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .tele-card:hover { border-color: var(--cyan-bright); transform: translateY(-1px); }
+  .tele-card.gold { border-left-color: var(--gold-mid); }
+  .tele-card.warn { border-left-color: var(--crimson); background: rgba(55, 14, 24, 0.45); }
+  .tele-label {
+    font-size: 11px;
+    color: var(--text-sub);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .tele-val {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-top: 3px;
+    letter-spacing: -0.02em;
+  }
+  .tele-card.gold .tele-val { color: var(--gold-bright); }
+  .tele-card.warn .tele-val { color: #fca5a5; }
+  .tele-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    font-family: var(--font-mono);
+  }
+  .pill-tag {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 2px;
+    font-weight: 700;
+  }
+  .pill-red { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+  .pill-gold { background: rgba(212, 175, 55, 0.2); color: var(--gold-bright); border: 1px solid rgba(212, 175, 55, 0.4); }
+  .pill-cyan { background: rgba(34, 184, 230, 0.2); color: var(--cyan-bright); border: 1px solid rgba(92, 225, 255, 0.4); }
+  .pill-green { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4); }
+
+  /* Primary Navigation Tabs */
+  .nav-tabs {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 20px;
+    padding: 6px;
+    background: linear-gradient(180deg, rgba(10, 22, 46, 0.92), rgba(7, 15, 32, 0.95));
+    border: 1px solid var(--border-cyan);
+    border-top-color: var(--border-gold);
+    border-radius: 5px;
+    position: sticky;
+    top: 10px;
+    z-index: 30;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  @media (max-width: 980px) {
+    .nav-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .nav-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .nav-tab {
+    position: relative;
+    padding: 9px 10px 10px;
+    border: 1px solid transparent;
+    background: rgba(14, 30, 62, 0.25);
+    color: var(--text-sub);
+    font-family: var(--font-sans);
+    cursor: pointer;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    transition: all 0.2s ease;
+    overflow: hidden;
+  }
+  .nav-tab::after {
+    content: '';
+    position: absolute;
+    left: 16%;
+    right: 16%;
+    bottom: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold-bright), var(--cyan-bright), transparent);
+    opacity: 0;
+    transform: scaleX(0.4);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  .nav-tab:hover {
+    color: var(--text-main);
+    background: rgba(92, 225, 255, 0.1);
+    border-color: rgba(92, 225, 255, 0.25);
+  }
+  .nav-tab.active {
+    color: var(--gold-bright);
+    background: linear-gradient(180deg, rgba(212, 175, 55, 0.2), rgba(34, 184, 230, 0.14));
+    border-color: rgba(212, 175, 55, 0.55);
+    box-shadow: inset 0 1px 0 rgba(245, 218, 140, 0.25), 0 0 16px rgba(92, 225, 255, 0.12);
+  }
+  .nav-tab.active::after {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  .nav-tab .tab-zh {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .nav-tab .tab-badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 0 5px;
+    border-radius: 99px;
+    background: rgba(92, 225, 255, 0.16);
+    color: var(--cyan-bright);
+    border: 1px solid rgba(92, 225, 255, 0.3);
+    line-height: 1.5;
+  }
+  .nav-tab.active .tab-badge {
+    background: rgba(212, 175, 55, 0.24);
+    color: var(--gold-bright);
+    border-color: rgba(212, 175, 55, 0.5);
+  }
+  .nav-tab .tab-en {
+    font-family: var(--font-display);
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+    opacity: 0.62;
+    white-space: nowrap;
+  }
+  .nav-tab.active .tab-en { opacity: 0.9; color: var(--cyan-bright); }
+
+  .tab-panel { display: none; animation: fadeSlideUp 0.35s ease-out both; }
+  .tab-panel.active { display: block; }
+
+  /* Section Panels */
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-cyan);
+    border-radius: 4px;
+    padding: 20px 22px;
+    margin-bottom: 18px;
+    backdrop-filter: blur(8px);
+    position: relative;
+  }
+  .panel.gold-frame {
+    border-color: var(--border-gold);
+    background: linear-gradient(160deg, rgba(24, 34, 62, 0.85), rgba(10, 19, 40, 0.9));
+  }
+  .panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(92, 225, 255, 0.16);
+  }
+  .panel-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .panel-title h2 {
+    font-family: var(--font-serif);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    letter-spacing: 0.04em;
+  }
+  .panel-title .en {
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--cyan-bright);
+    text-transform: uppercase;
+  }
+
+  /* Two/Three column grids */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 1024px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+
+  /* Diagnostic Insight Cards */
+  .insights-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 900px) {
+    .insights-grid { grid-template-columns: 1fr; }
+  }
+  .insight-card {
+    padding: 16px 18px;
+    border-radius: 4px;
+    background: rgba(8, 17, 36, 0.82);
+    border: 1px solid rgba(92, 225, 255, 0.2);
+    border-left-width: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .insight-card.crit { border-left-color: var(--crimson); background: rgba(48, 14, 24, 0.45); }
+  .insight-card.warn { border-left-color: var(--amber); background: rgba(48, 32, 12, 0.35); }
+  .insight-card.good { border-left-color: var(--emerald); background: rgba(10, 38, 32, 0.35); }
+  .insight-card.info { border-left-color: var(--cyan-bright); }
+  .insight-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.45;
+    color: var(--text-main);
+  }
+  .insight-head .pill-tag {
+    flex-shrink: 0;
+    white-space: nowrap;
+    margin-top: 2px;
+  }
+  .insight-body {
+    font-size: 13px;
+    color: #b7c9e6;
+    line-height: 1.75;
+    letter-spacing: 0.01em;
+  }
+  .insight-body b { color: var(--gold-bright); font-weight: 600; }
+
+  /* Grand Servants Hall */
+  .grand-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 18px;
+  }
+  .grand-card {
+    position: relative;
+    display: flex;
+    gap: 14px;
+    padding: 16px;
+    background: linear-gradient(135deg, rgba(28, 42, 76, 0.82), rgba(11, 20, 42, 0.94));
+    border: 1px solid var(--border-gold);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .grand-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(212, 175, 55, 0.24);
+  }
+  .grand-card::after {
+    content: 'GRAND';
+    position: absolute;
+    top: 7px;
+    right: -18px;
+    transform: rotate(35deg);
+    background: linear-gradient(90deg, var(--gold-dark), var(--gold-bright));
+    color: #0b1428;
+    font-family: var(--font-display);
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 22px;
+    letter-spacing: 0.1em;
+  }
+  .svt-avatar {
+    width: 72px;
+    height: 72px;
+    border-radius: 6px;
+    border: 2px solid var(--gold-mid);
+    object-fit: cover;
+    background: #0a1630;
+    flex-shrink: 0;
+  }
+  .svt-avatar.r4 { border-color: #d4af37; }
+  .svt-avatar.r3 { border-color: #cbd5e1; }
+  .svt-avatar.r2, .svt-avatar.r1 { border-color: #b45309; }
+  .svt-avatar.r0 { border-color: #a78bfa; }
+
+  .grand-info { min-width: 0; flex: 1; }
+  .grand-slot {
+    font-size: 10px;
+    color: var(--cyan-bright);
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .grand-name {
+    font-family: var(--font-serif);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 2px 0 4px;
+  }
+  .mini-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .mbadge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 2px;
+    background: rgba(92, 225, 255, 0.12);
+    border: 1px solid rgba(92, 225, 255, 0.25);
+    color: var(--text-main);
+  }
+  .mbadge.gold { background: rgba(212, 175, 55, 0.2); border-color: rgba(212, 175, 55, 0.5); color: var(--gold-bright); }
+  .mbadge.pink { background: rgba(244, 114, 182, 0.16); border-color: rgba(244, 114, 182, 0.45); color: #f9a8d4; }
+  .mbadge.green { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
+
+  /* Charts */
+  .bar-chart { display: flex; flex-direction: column; gap: 8px; }
+  .bar-row { display: grid; grid-template-columns: 92px 1fr 56px; align-items: center; gap: 10px; font-size: 12px; }
+  .bar-label { color: var(--text-sub); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track {
+    height: 16px;
+    background: rgba(6, 14, 30, 0.85);
+    border: 1px solid rgba(92, 225, 255, 0.16);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #1d70b8, var(--cyan-bright));
+    transition: width 0.6s ease;
+  }
+  .bar-fill.gold { background: linear-gradient(90deg, var(--gold-dark), var(--gold-bright)); }
+  .bar-fill.purple { background: linear-gradient(90deg, #6d28d9, #c084fc); }
+  .bar-val { font-family: var(--font-mono); font-size: 12px; color: var(--text-main); text-align: right; }
+
+  /* Servant Box Controls & Grid */
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  .input-chaldea, .select-chaldea {
+    background: rgba(6, 15, 32, 0.9);
+    border: 1px solid var(--border-cyan);
+    color: var(--text-main);
+    padding: 8px 12px;
+    border-radius: 3px;
+    font-size: 13px;
+    font-family: var(--font-sans);
+    outline: none;
+  }
+  .input-chaldea:focus, .select-chaldea:focus {
+    border-color: var(--gold-bright);
+    box-shadow: 0 0 10px rgba(212, 175, 55, 0.22);
+  }
+  .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 5px 11px;
+    font-size: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(92, 225, 255, 0.25);
+    background: rgba(9, 20, 42, 0.7);
+    color: var(--text-sub);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .chip:hover { color: #fff; border-color: var(--cyan-bright); }
+  .chip.active {
+    background: rgba(212, 175, 55, 0.24);
+    border-color: var(--gold-bright);
+    color: var(--gold-bright);
+    font-weight: 600;
+  }
+
+  .svt-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(345px, 1fr));
+    gap: 18px;
+  }
+  .svt-grid.compact {
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 14px;
+  }
+  .svt-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px;
+    background: linear-gradient(160deg, rgba(14, 29, 58, 0.88), rgba(8, 18, 38, 0.94));
+    border: 1px solid rgba(92, 225, 255, 0.2);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(2, 8, 22, 0.42);
+    transition: border-color 0.2s, transform 0.18s, box-shadow 0.2s;
+  }
+  .svt-card:hover {
+    border-color: var(--gold-mid);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(8, 26, 62, 0.6);
+  }
+  .svt-card.ssr { border-left: 4px solid var(--gold-bright); }
+  .svt-card.sr { border-left: 4px solid #d4af37; }
+  .svt-card.r { border-left: 4px solid #94a3b8; }
+  .svt-card-head {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+  .svt-card-body { min-width: 0; flex: 1; }
+  .svt-card-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .svt-name {
+    font-family: var(--font-serif);
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .svt-lv { font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--gold-bright); flex-shrink: 0; }
+  .svt-meta-line {
+    font-size: 12px;
+    color: var(--text-sub);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+    font-family: var(--font-mono);
+  }
+  .svt-stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .svt-stat-cell {
+    background: rgba(5, 13, 28, 0.72);
+    border: 1px solid rgba(92, 225, 255, 0.14);
+    border-radius: 5px;
+    padding: 6px 8px;
+    text-align: center;
+  }
+  .svt-stat-cell .k {
+    font-size: 10.5px;
+    color: var(--text-sub);
+    margin-bottom: 2px;
+  }
+  .svt-stat-cell .v {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+  .svt-stat-cell.gold { border-color: rgba(212, 175, 55, 0.45); background: rgba(212, 175, 55, 0.12); }
+  .svt-stat-cell.gold .v { color: var(--gold-bright); }
+  .svt-stat-cell.green { border-color: rgba(52, 211, 153, 0.42); background: rgba(52, 211, 153, 0.1); }
+  .svt-stat-cell.green .v { color: #6ee7b7; }
+  .svt-stat-cell.pink { border-color: rgba(244, 114, 182, 0.42); background: rgba(244, 114, 182, 0.1); }
+  .svt-stat-cell.pink .v { color: #f9a8d4; }
+  .svt-extra-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(92, 225, 255, 0.16);
+  }
+  .svt-extra-row .mbadge {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .svt-grid.compact .svt-card { padding: 12px 14px; gap: 9px; }
+  .svt-grid.compact .svt-avatar { width: 60px; height: 60px; }
+  .svt-grid.compact .svt-name { font-size: 14px; }
+
+  /* Class Score Constellation Cards */
+  .cs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .cs-card {
+    background: rgba(8, 18, 38, 0.82);
+    border: 1px solid rgba(92, 225, 255, 0.22);
+    border-radius: 4px;
+    padding: 14px;
+  }
+  .cs-card.complete { border-color: rgba(52, 211, 153, 0.45); }
+  .cs-card.unstarted { border-color: rgba(239, 68, 68, 0.45); }
+  .cs-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .cs-name { font-family: var(--font-serif); font-size: 15px; font-weight: 700; color: var(--gold-bright); }
+  .cs-pct { font-family: var(--font-mono); font-size: 13px; font-weight: 700; }
+  .progress-bar {
+    height: 8px;
+    background: rgba(5, 11, 24, 0.9);
+    border-radius: 99px;
+    overflow: hidden;
+    border: 1px solid rgba(92, 225, 255, 0.2);
+    margin-bottom: 8px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan-mid), var(--gold-bright));
+  }
+  .progress-fill.done { background: linear-gradient(90deg, #10b981, #6ee7b7); }
+  .cs-stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--text-sub);
+    font-family: var(--font-mono);
+  }
+
+  /* Materials Grid & Planner */
+  .mat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+    gap: 15px;
+  }
+  .mat-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    background: linear-gradient(155deg, rgba(13, 27, 54, 0.86), rgba(8, 17, 36, 0.94));
+    border: 1px solid rgba(92, 225, 255, 0.2);
+    border-radius: 8px;
+    transition: border-color 0.2s, transform 0.16s;
+  }
+  .mat-card:hover { border-color: var(--cyan-bright); transform: translateY(-2px); }
+  .mat-card.low { border-color: rgba(239, 68, 68, 0.65); background: linear-gradient(155deg, rgba(64, 16, 28, 0.56), rgba(28, 10, 18, 0.84)); }
+  .mat-card.mid { border-color: rgba(245, 158, 11, 0.55); background: linear-gradient(155deg, rgba(54, 36, 12, 0.44), rgba(24, 18, 10, 0.8)); }
+  .mat-card.planned { box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.55) inset; }
+  .mat-card-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .mat-icon { width: 48px; height: 48px; object-fit: contain; flex-shrink: 0; }
+  .mat-info { min-width: 0; flex: 1; }
+  .mat-name { font-size: 13.5px; font-weight: 600; color: var(--text-main); line-height: 1.35; }
+  .mat-num-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 3px; }
+  .mat-num { font-family: var(--font-mono); font-size: 18px; font-weight: 700; color: var(--gold-bright); }
+  .mat-card.low .mat-num { color: #fca5a5; }
+  .mat-badge {
+    font-size: 10.5px;
+    font-family: var(--font-mono);
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: rgba(52, 211, 153, 0.16);
+    color: #6ee7b7;
+  }
+  .mat-card.low .mat-badge { background: rgba(239, 68, 68, 0.24); color: #fca5a5; }
+  .mat-card.mid .mat-badge { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+  .mat-bar-track {
+    height: 6px;
+    background: rgba(4, 10, 22, 0.85);
+    border-radius: 99px;
+    overflow: hidden;
+    border: 1px solid rgba(92, 225, 255, 0.14);
+  }
+  .mat-bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #10b981, #6ee7b7);
+  }
+  .mat-card.low .mat-bar-fill { background: linear-gradient(90deg, #dc2626, #f87171); }
+  .mat-card.mid .mat-bar-fill { background: linear-gradient(90deg, #d97706, #fbbf24); }
+  .mat-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(92, 225, 255, 0.14);
+    font-size: 11.5px;
+    color: var(--text-sub);
+  }
+  .mat-mini-btn {
+    background: rgba(92, 225, 255, 0.12);
+    border: 1px solid rgba(92, 225, 255, 0.3);
+    color: var(--cyan-bright);
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mat-mini-btn:hover { background: rgba(92, 225, 255, 0.25); color: #fff; }
+  .mat-mini-btn.gold { background: rgba(212, 175, 55, 0.18); border-color: rgba(212, 175, 55, 0.45); color: var(--gold-bright); }
+  .mat-mini-btn.danger { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+  .mat-plan-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .mat-plan-item {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    background: rgba(8, 18, 38, 0.86);
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    border-radius: 8px;
+  }
+  .mat-plan-item.done { border-color: rgba(52, 211, 153, 0.5); }
+  .mat-plan-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-top: 12px;
+  }
+  .lotto-sim-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: rgba(6, 15, 32, 0.72);
+    border: 1px solid rgba(92, 225, 255, 0.2);
+    border-radius: 6px;
+    font-size: 13px;
+  }
+
+  /* Planner Forms & Tables */
+  .planner-box {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 960px) { .planner-box { grid-template-columns: 1fr; } }
+  .form-group { margin-bottom: 12px; }
+  .form-group label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-sub);
+    margin-bottom: 5px;
+  }
+  .form-group label b { color: var(--gold-bright); font-family: var(--font-mono); }
+  .form-group input[type="range"] { width: 100%; accent-color: var(--gold-mid); }
+  .form-group input[type="number"], .form-group input[type="text"], .form-group select { width: 100%; }
+
+  .chaldea-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  .chaldea-table th {
+    text-align: left;
+    padding: 9px 10px;
+    background: rgba(14, 30, 62, 0.85);
+    color: var(--cyan-bright);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    border-bottom: 1px solid var(--border-gold);
+  }
+  .chaldea-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(92, 225, 255, 0.12);
+    vertical-align: middle;
+  }
+  .chaldea-table tr:hover td { background: rgba(92, 225, 255, 0.06); }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .kpi-box {
+    background: rgba(6, 15, 32, 0.82);
+    border: 1px solid rgba(212, 175, 55, 0.3);
+    border-radius: 3px;
+    padding: 11px 13px;
+  }
+  .kpi-box .k { font-size: 11px; color: var(--text-sub); }
+  .kpi-box .v { font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: var(--gold-bright); margin-top: 2px; }
+  .kpi-box .s { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Dropzone Modal Overlay */
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 10, 24, 0.88);
+    backdrop-filter: blur(8px);
+    z-index: 999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .drop-overlay.show { display: flex; }
+  .drop-box {
+    border: 2px dashed var(--gold-bright);
+    background: rgba(12, 26, 54, 0.92);
+    padding: 46px 64px;
+    text-align: center;
+    border-radius: 6px;
+    box-shadow: 0 0 50px rgba(92, 225, 255, 0.25);
+  }
+  .drop-box h3 { font-family: var(--font-serif); font-size: 22px; color: var(--gold-bright); margin-bottom: 8px; }
+  .drop-box p { font-size: 13px; color: var(--text-sub); }
+
+  .footer-note {
+    text-align: center;
+    margin-top: 32px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+  }
+  .btn-del {
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+    padding: 2px 7px;
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 11px;
+  }
+  .btn-del:hover { background: rgba(239, 68, 68, 0.35); }
+  .prob-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  @media (max-width: 900px) { .prob-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .prob-col {
+    background: rgba(6, 15, 32, 0.85);
+    border: 1px solid rgba(92, 225, 255, 0.22);
+    border-radius: 4px;
+    padding: 10px 8px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .prob-col.hi { border-color: var(--gold-mid); background: rgba(24, 34, 62, 0.72); }
+  .prob-bar-wrap {
+    width: 28px;
+    height: 86px;
+    background: rgba(5, 11, 24, 0.92);
+    border: 1px solid rgba(92, 225, 255, 0.18);
+    border-radius: 2px;
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+  }
+  .prob-bar-fill {
+    width: 100%;
+    background: linear-gradient(180deg, var(--gold-bright), var(--cyan-mid));
+    transition: height 0.4s ease;
+  }
+  .prob-pct { font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--gold-bright); }
+  .prob-lbl { font-size: 11.5px; color: var(--text-sub); font-weight: 600; }
+  .prob-sub { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); }
+  .toggle-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .toggle-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 3px; font-size: 12px;
+    background: rgba(8, 18, 38, 0.85); border: 1px solid var(--border-cyan);
+    color: var(--text-sub); cursor: pointer; user-select: none;
+  }
+  .toggle-pill input { accent-color: var(--gold-mid); }
+  .inline-num {
+    width: 72px; padding: 3px 6px; font-family: var(--font-mono); font-size: 12px;
+    background: rgba(6, 15, 32, 0.9); border: 1px solid rgba(92, 225, 255, 0.3);
+    color: var(--text-main); border-radius: 2px;
+  }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .preset-btn {
+    font-size: 11px; padding: 4px 8px; border-radius: 2px; cursor: pointer;
+    background: rgba(34, 184, 230, 0.12); border: 1px solid rgba(92, 225, 255, 0.3);
+    color: var(--cyan-bright);
+  }
+  .preset-btn:hover { background: rgba(34, 184, 230, 0.28); }
+  .checklist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 10px; }
+  .chk-card {
+    display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+    background: rgba(8, 18, 38, 0.8); border: 1px solid rgba(92, 225, 255, 0.2);
+    border-radius: 4px;
+  }
+  .chk-card img { width: 42px; height: 42px; border-radius: 3px; border: 1px solid var(--gold-mid); flex-shrink: 0; }
+
+  /* Command Cards (Q/A/B), Fou Paws & Command Codes */
+  .enh-svt-list { display: flex; flex-direction: column; gap: 12px; }
+  .enh-row {
+    background: rgba(8, 18, 38, 0.84);
+    border: 1px solid rgba(92, 225, 255, 0.22);
+    border-radius: 4px;
+    padding: 13px 15px;
+    display: grid;
+    grid-template-columns: 230px 1fr;
+    gap: 16px;
+    align-items: center;
+  }
+  @media (max-width: 960px) { .enh-row { grid-template-columns: 1fr; } }
+  .enh-svt-head { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .cc-5grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (max-width: 720px) { .cc-5grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .cmd-slot {
+    border-radius: 4px;
+    padding: 8px 8px 9px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(6, 14, 30, 0.88);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+  .cmd-slot.quick { border-top: 3px solid #34d399; background: linear-gradient(180deg, rgba(16, 185, 129, 0.14), rgba(6, 14, 30, 0.92)); }
+  .cmd-slot.arts { border-top: 3px solid #38bdf8; background: linear-gradient(180deg, rgba(14, 165, 233, 0.16), rgba(6, 14, 30, 0.92)); }
+  .cmd-slot.buster { border-top: 3px solid #f87171; background: linear-gradient(180deg, rgba(239, 68, 68, 0.16), rgba(6, 14, 30, 0.92)); }
+  .cmd-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .cmd-slot.quick .cmd-type { color: #6ee7b7; }
+  .cmd-slot.arts .cmd-type { color: #7dd3fc; }
+  .cmd-slot.buster .cmd-type { color: #fca5a5; }
+  .paw-badge {
+    padding: 1px 5px;
+    border-radius: 2px;
+    font-size: 10px;
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--text-muted);
+  }
+  .paw-badge.mid { background: rgba(56, 189, 248, 0.2); color: var(--cyan-bright); }
+  .paw-badge.max { background: rgba(212, 175, 55, 0.26); color: var(--gold-bright); border: 1px solid rgba(212, 175, 55, 0.5); }
+  .cc-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+  }
+  .cc-box img {
+    width: 32px;
+    height: 32px;
+    border-radius: 3px;
+    border: 1px solid var(--gold-mid);
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+  .cc-name {
+    font-size: 11px;
+    line-height: 1.3;
+    color: var(--text-main);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .cc-empty { font-size: 11px; color: var(--text-muted); font-style: italic; }
+
+  /* Append 5-slot Matrix */
+  .append-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 11px;
+  }
+  .append-card {
+    background: rgba(8, 18, 38, 0.84);
+    border: 1px solid rgba(92, 225, 255, 0.2);
+    border-radius: 4px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .append-slots {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .ap-slot {
+    text-align: center;
+    padding: 5px 3px;
+    border-radius: 3px;
+    background: rgba(5, 11, 24, 0.72);
+    border: 1px solid rgba(100, 125, 168, 0.2);
+    font-family: var(--font-mono);
+  }
+  .ap-slot.on {
+    background: rgba(34, 184, 230, 0.16);
+    border-color: rgba(92, 225, 255, 0.45);
+  }
+  .ap-slot.max {
+    background: rgba(212, 175, 55, 0.2);
+    border-color: var(--gold-mid);
+  }
+  .ap-slot .ap-k { font-size: 9.5px; color: var(--text-sub); }
+  .ap-slot .ap-v { font-size: 11.5px; font-weight: 700; color: var(--text-muted); margin-top: 1px; }
+  .ap-slot.on .ap-v { color: var(--cyan-bright); }
+  .ap-slot.max .ap-v { color: var(--gold-bright); }
+</style>
+</head>
+<body>
+
+<div class="chaldea-bg">
+  <div class="chaldea-grid"></div>
+  <!-- CHALDEAS Astrolabe SVG -->
+  <svg class="astrolabe" viewBox="0 0 400 400" fill="none">
+    <circle cx="200" cy="200" r="190" stroke="#5ce1ff" stroke-width="1" stroke-dasharray="6 4"/>
+    <circle cx="200" cy="200" r="165" stroke="#d4af37" stroke-width="1.2"/>
+    <circle cx="200" cy="200" r="135" stroke="#5ce1ff" stroke-width="0.8" stroke-dasharray="2 6"/>
+    <circle cx="200" cy="200" r="95" stroke="#d4af37" stroke-width="1"/>
+    <polygon points="200,15 360,292 40,292" stroke="#5ce1ff" stroke-width="0.9" opacity="0.7"/>
+    <polygon points="200,385 40,108 360,108" stroke="#d4af37" stroke-width="0.9" opacity="0.7"/>
+    <line x1="200" y1="5" x2="200" y2="395" stroke="#5ce1ff" stroke-width="0.6"/>
+    <line x1="5" y1="200" x2="395" y2="200" stroke="#5ce1ff" stroke-width="0.6"/>
+  </svg>
+  <svg class="astrolabe-2" viewBox="0 0 400 400" fill="none">
+    <circle cx="200" cy="200" r="180" stroke="#d4af37" stroke-width="1" stroke-dasharray="10 6"/>
+    <circle cx="200" cy="200" r="120" stroke="#5ce1ff" stroke-width="1"/>
+    <rect x="80" y="80" width="240" height="240" transform="rotate(45 200 200)" stroke="#d4af37" stroke-width="0.8"/>
+  </svg>
+</div>
+
+<div class="drop-overlay" id="dropOverlay">
+  <div class="drop-box">
+    <h3>松开鼠标以载入新的迦勒底登录报文</h3>
+    <p>支持直接拖入任意 FGO toplogin_*.json 文件，所有图表与规划器将实时刷新</p>
+  </div>
+</div>
+
+<div class="app-shell">
+  <!-- HERO HEADER -->
+  <header class="hero-header">
+    <div class="hero-top">
+      <div class="brand-block">
+        <svg class="chaldea-emblem" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="29" stroke="#d4af37" stroke-width="1.5"/>
+          <circle cx="32" cy="32" r="23" stroke="#5ce1ff" stroke-width="1" stroke-dasharray="3 3"/>
+          <circle cx="32" cy="32" r="11" fill="rgba(92,225,255,0.18)" stroke="#5ce1ff" stroke-width="1.5"/>
+          <path d="M32 3 L36 16 L32 13 L28 16 Z M32 61 L36 48 L32 51 L28 48 Z M3 32 L16 28 L13 32 L16 36 Z M61 32 L48 28 L51 32 L48 36 Z" fill="#f5da8c"/>
+          <ellipse cx="32" cy="32" rx="22" ry="9" transform="rotate(-28 32 32)" stroke="#f5da8c" stroke-width="1" opacity="0.75"/>
+        </svg>
+        <div>
+          <div class="brand-eyebrow">CHALDEA SECURITY ORGANIZATION // SPIRIT ORIGIN ANALYZER</div>
+          <div class="master-title">
+            <span class="master-name" id="mName">—</span>
+            <span class="master-lv-pill" id="mLv">Lv.—</span>
+            <span class="pill-tag pill-cyan" id="mServer">Bilibili CN</span>
+          </div>
+          <div class="master-meta" id="mMeta"></div>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <input type="file" id="jsonFileInput" accept=".json" style="display:none" />
+        <button class="btn-chaldea btn-cyan" onclick="document.getElementById('jsonFileInput').click()">
+          <span>📂 导入新 toplogin JSON</span>
+        </button>
+        <button class="btn-chaldea" onclick="switchTab('planners')">
+          <span>🧭 立即进入战术规划</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Resource Telemetry -->
+    <div class="telemetry-grid" id="telemetryGrid"></div>
+  </header>
+
+  <!-- NAVIGATION TABS -->
+  <nav class="nav-tabs" id="navTabs" role="tablist">
+    <button class="nav-tab active" data-tab="overview" role="tab">
+      <span class="tab-zh">✦ 总览与诊断</span>
+      <span class="tab-en">OVERVIEW</span>
+    </button>
+    <button class="nav-tab" data-tab="servants" role="tab">
+      <span class="tab-zh">⚔ 从者灵基库 <span class="tab-badge" id="tbServants">—</span></span>
+      <span class="tab-en">SERVANTS</span>
+    </button>
+    <button class="nav-tab" data-tab="enhancement" role="tab">
+      <span class="tab-zh">✧ 追加与指令卡 <span class="tab-badge" id="tbEnh">—</span></span>
+      <span class="tab-en">ENHANCEMENT</span>
+    </button>
+    <button class="nav-tab" data-tab="classboard" role="tab">
+      <span class="tab-zh">✶ 职阶星图 <span class="tab-badge" id="tbBoards">—</span></span>
+      <span class="tab-en">CLASS SCORE</span>
+    </button>
+    <button class="nav-tab" data-tab="materials" role="tab">
+      <span class="tab-zh">◈ 素材与体力</span>
+      <span class="tab-en">VAULT</span>
+    </button>
+    <button class="nav-tab" data-tab="planners" role="tab">
+      <span class="tab-zh">🧭 战术规划</span>
+      <span class="tab-en">PLANNERS</span>
+    </button>
+  </nav>
+
+  <!-- TAB 1: OVERVIEW -->
+  <section class="tab-panel active" id="tab-overview">
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>迦勒底智能诊断与优先行动建议</h2>
+          <span class="en">TACTICAL DIAGNOSIS</span>
+        </div>
+        <span class="pill-tag pill-gold" id="diagCount">分析完成</span>
+      </div>
+      <div class="insights-grid" id="insightsGrid"></div>
+    </div>
+
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>冠位戴冠殿堂</h2>
+          <span class="en">GRAND SERVANTS (9/9)</span>
+        </div>
+        <span class="pill-tag pill-green" id="grandStatusTag">冠位星图全满</span>
+      </div>
+      <div class="grand-grid" id="grandGrid"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2>职阶灵基分布</h2>
+            <span class="en">CLASS DISTRIBUTION</span>
+          </div>
+          <span class="pill-tag pill-cyan" id="dexProgressTag">—</span>
+        </div>
+        <div class="bar-chart" id="classChart"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2>羁绊阶梯与练度概览</h2>
+            <span class="en">BOND &amp; MASTERY</span>
+          </div>
+          <span class="pill-tag pill-gold" id="bond10Tag">—</span>
+        </div>
+        <div class="kpi-row" id="masteryKpis"></div>
+        <div class="bar-chart" id="bondChart"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: SERVANTS -->
+  <section class="tab-panel" id="tab-servants">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>从者灵基检索与筛选</h2>
+          <span class="en">SPIRIT ORIGIN MATRIX</span>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <div class="chip-group" id="svtDensityGroup">
+            <button class="chip active" data-density="spacious">舒展大卡</button>
+            <button class="chip" data-density="compact">紧凑视图</button>
+          </div>
+          <span class="pill-tag pill-cyan" id="svtCountTag">0 位</span>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" class="input-chaldea" id="svtSearch" placeholder="搜索从者中文名 / ID..." style="min-width:210px;flex:1" />
+        <select class="select-chaldea" id="svtRarity">
+          <option value="all">全部星级</option>
+          <option value="5">★★★★★ (SSR)</option>
+          <option value="4">★★★★ (SR)</option>
+          <option value="3">★★★ (R)</option>
+          <option value="2">★★ (UC)</option>
+          <option value="1">★ (C)</option>
+          <option value="0">★0 (特殊)</option>
+        </select>
+        <select class="select-chaldea" id="svtClass">
+          <option value="all">全部职阶</option>
+        </select>
+        <select class="select-chaldea" id="svtSort">
+          <option value="lv">按等级降序</option>
+          <option value="bond">按羁绊降序</option>
+          <option value="rarity">按星级降序</option>
+          <option value="np">按宝具等级降序</option>
+          <option value="coins">按持有硬币降序</option>
+          <option value="atk">按 ATK 降序</option>
+        </select>
+      </div>
+
+      <div class="chip-group" id="svtQuickChips" style="margin-bottom:14px">
+        <button class="chip active" data-q="all">全部</button>
+        <button class="chip" data-q="grand">冠位从者</button>
+        <button class="chip" data-q="grailed">已喂圣杯</button>
+        <button class="chip" data-q="s310">已 310</button>
+        <button class="chip" data-q="ssrNot310">未 310 五星</button>
+        <button class="chip" data-q="fou2000">2000 芙芙</button>
+        <button class="chip" data-q="bond10">羁绊 10+</button>
+        <button class="chip" data-q="bondFarm">羁绊 6~9 (待冲10)</button>
+        <button class="chip" data-q="coin300">硬币 ≥ 300 (可冲120)</button>
+        <button class="chip" data-q="hasAppend">已开追加技能</button>
+        <button class="chip" data-q="hasPaw">指令卡强化</button>
+        <button class="chip" data-q="hasCode">已刻印纹章</button>
+      </div>
+
+      <div class="svt-grid" id="svtGrid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2.5: APPEND SKILLS, FOU PAWS & COMMAND CODES -->
+  <section class="tab-panel" id="tab-enhancement">
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>深度强化总览：追加技能 · 兽之足迹 · 指令纹章</h2>
+          <span class="en">APPEND / FOU PAW / COMMAND CODE</span>
+        </div>
+        <span class="pill-tag pill-gold" id="enhSummaryTag">—</span>
+      </div>
+      <div class="kpi-row" id="enhKpis"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>指令卡强化 (兽之足迹) 与 刻印指令纹章</h2>
+          <span class="en">COMMAND CARDS &amp; ENGRAVED CODES</span>
+        </div>
+        <div class="chip-group" id="cmdCardFilter">
+          <button class="chip active" data-cf="all">全部已强化/刻印</button>
+          <button class="chip" data-cf="paw">仅指令卡强化</button>
+          <button class="chip" data-cf="code">仅已刻印纹章</button>
+        </div>
+      </div>
+      <div class="enh-svt-list" id="cmdCardList"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>追加技能 (Append Skills) 全览矩阵</h2>
+          <span class="en">APPEND PASSIVE MATRIX</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="text" class="input-chaldea" id="appendSearch" placeholder="搜索已开追加技能从者..." style="width:190px;padding:5px 10px" oninput="renderEnhancement()" />
+          <select class="select-chaldea" id="appendSlotFilter" style="padding:5px 10px" onchange="renderEnhancement()">
+            <option value="all">全部槽位</option>
+            <option value="0">含 追1 (追击技巧)</option>
+            <option value="1">含 追2 (魔力装填)</option>
+            <option value="2">含 追3 (职阶适性)</option>
+            <option value="3">含 追4 (特击技巧)</option>
+            <option value="4">含 追5 (技能再装填)</option>
+          </select>
+        </div>
+      </div>
+      <div class="append-grid" id="appendGrid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: CLASS SCORE -->
+  <section class="tab-panel" id="tab-classboard">
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>星图核心资源储备</h2>
+          <span class="en">STAR SCORE RESOURCES</span>
+        </div>
+      </div>
+      <div class="kpi-row" id="csResourceKpis"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>九大基础职阶星图进度</h2>
+          <span class="en">CLASS SCORE PROGRESS</span>
+        </div>
+        <span class="pill-tag pill-cyan" id="csTotalTag">—</span>
+      </div>
+      <div class="cs-grid" id="baseCsGrid"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>九大冠位星图进度</h2>
+          <span class="en">GRAND SCORE PROGRESS</span>
+        </div>
+        <span class="pill-tag pill-green" id="gsTotalTag">—</span>
+      </div>
+      <div class="cs-grid" id="grandCsGrid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: MATERIALS -->
+  <section class="tab-panel" id="tab-materials">
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>体力果实储备与无限池战力估算</h2>
+          <span class="en">AP &amp; LOTTERY CAPACITY</span>
+        </div>
+      </div>
+      <div class="kpi-row" id="apKpis"></div>
+      <div class="lotto-sim-bar">
+        <span style="color:var(--gold-bright);font-weight:600">🎯 无限池刷池试算</span>
+        <label style="display:flex;align-items:center;gap:6px;color:var(--text-sub)">
+          目标池数
+          <input type="number" class="input-chaldea" id="lottoTargetBoxes" value="100" min="1" max="2000" style="width:88px;padding:5px 8px" oninput="renderMaterials()" />
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;color:var(--text-sub)">
+          单池耗 AP
+          <input type="number" class="input-chaldea" id="lottoApPerBox" value="128" min="60" max="300" style="width:76px;padding:5px 8px" oninput="renderMaterials()" />
+        </label>
+        <span id="lottoSimResult" style="font-family:var(--font-mono);color:var(--text-main)"></span>
+      </div>
+    </div>
+
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>自定义素材缺口规划台</h2>
+          <span class="en">MATERIAL TARGET PLANNER</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="mat-mini-btn gold" type="button" onclick="importLowMatsToPlan()">一键导入告急素材（补至安全线）</button>
+          <button class="mat-mini-btn danger" type="button" onclick="clearMatPlan()">清空规划</button>
+        </div>
+      </div>
+      <div class="kpi-row" id="matPlanKpis"></div>
+      <div class="mat-plan-controls">
+        <select class="select-chaldea" id="matPlanSelect" style="min-width:220px;flex:1"></select>
+        <input type="number" class="input-chaldea" id="matPlanQty" value="72" min="1" max="9999" style="width:100px" placeholder="需求数" />
+        <div class="chip-group" id="matPlanPresets">
+          <button class="chip" type="button" onclick="setMatPlanPreset(18, this)">18</button>
+          <button class="chip" type="button" onclick="setMatPlanPreset(36, this)">36</button>
+          <button class="chip active" type="button" onclick="setMatPlanPreset(72, this)">72</button>
+          <button class="chip" type="button" onclick="setMatPlanPreset(144, this)">144</button>
+          <button class="chip" type="button" onclick="setMatPlanPreset(216, this)">216</button>
+        </div>
+        <button class="btn-chaldea" type="button" onclick="addSelectedMatToPlan()" style="padding:7px 14px">+ 加入规划</button>
+      </div>
+      <div class="mat-plan-list" id="matPlanList"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>稀有养成道具库存</h2>
+          <span class="en">RARE ASSETS</span>
+        </div>
+      </div>
+      <div class="mat-grid" id="rareMatGrid"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>常规素材库存雷达 (铜/银/金)</h2>
+          <span class="en">MATERIAL SHORTAGE RADAR</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-sub)">
+            安全线
+            <input type="number" class="input-chaldea" id="matSafeLine" value="200" min="20" max="2000" step="20" style="width:78px;padding:5px 8px" />
+          </label>
+          <input type="text" class="input-chaldea" id="matSearch" placeholder="搜索素材名..." style="width:170px;padding:5px 10px" />
+          <select class="select-chaldea" id="matSort" style="padding:5px 10px">
+            <option value="asc">按库存从低到高 (缺口优先)</option>
+            <option value="desc">按库存从高到低</option>
+          </select>
+        </div>
+      </div>
+      <div class="chip-group" id="matFilterChips" style="margin-bottom:14px">
+        <button class="chip active" data-mf="all">全部素材</button>
+        <button class="chip" data-mf="low">🔴 告急 (&lt;50%安全线)</button>
+        <button class="chip" data-mf="mid">🟠 偏低 (&lt;安全线)</button>
+        <button class="chip" data-mf="ok">🟢 充裕 (≥安全线)</button>
+        <button class="chip" data-mf="planned">⭐ 已加入规划</button>
+      </div>
+      <div class="mat-grid" id="normalMatGrid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: PLANNERS -->
+  <section class="tab-panel" id="tab-planners">
+    <!-- Planner 0: Current Stockpile Gacha Probability Analyzer -->
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>当前抽卡概率精确分析仪</h2>
+          <span class="en">EXACT 330-PITY GACHA PROBABILITY</span>
+        </div>
+        <span class="pill-tag pill-gold" id="probModeTag">精确马尔可夫 DP · 单UP 0.8%</span>
+      </div>
+      <div class="toggle-row">
+        <label class="toggle-pill"><input type="checkbox" id="use11Bonus" checked onchange="syncCurrentPulls();renderProbAnalyzer()" /> 启用 FGO 11连赠送折算 (每30石/10符送1抽)</label>
+        <label class="toggle-pill"><input type="checkbox" id="repeatPity" checked onchange="renderProbAnalyzer()" /> 9周年规则：每330抽可重复触发保底</label>
+        <button class="preset-btn" onclick="resetSimPullsToStock()">↺ 重置为当前真实库存</button>
+      </div>
+      <div class="form-group" style="margin-bottom:14px">
+        <label>模拟投入抽数 (默认读取当前圣晶石+呼符) <b id="simPullsLabel">—</b></label>
+        <input type="range" id="simPullsRange" min="11" max="1500" step="1" value="645" oninput="renderProbAnalyzer()" />
+      </div>
+      <div class="kpi-row" id="probSummaryKpis"></div>
+      <div class="prob-grid" id="probBarsGrid"></div>
+    </div>
+
+    <!-- Planner 2: Multi-Servant Grail & Lv.120 Queue -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>圣杯 / Lv.120 多从者养成队列规划</h2>
+          <span class="en">GRAIL &amp; LV.120 QUEUE PLANNER</span>
+        </div>
+        <span class="pill-tag pill-cyan" id="grailStockTag">—</span>
+      </div>
+      <div class="planner-box">
+        <div>
+          <div class="form-group">
+            <label>选择从者 (含真实持有硬币与当前等级)</label>
+            <select class="select-chaldea" id="grailSvtSelect" onchange="renderGrailPlanner()"></select>
+          </div>
+          <div class="form-group">
+            <label>目标等级</label>
+            <select class="select-chaldea" id="grailTargetLv" onchange="renderGrailPlanner()">
+              <option value="100">Lv. 100 (常规爱用)</option>
+              <option value="110">Lv. 110 (半满爱)</option>
+              <option value="120" selected>Lv. 120 (完全体真爱)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>计划额外开启被动技能数 (120硬币/个) <b id="gAppendVal">1 个</b></label>
+            <input type="range" id="gAppendCount" min="0" max="5" step="1" value="1" oninput="renderGrailPlanner()" />
+          </div>
+          <button class="btn-chaldea btn-cyan" style="width:100%;justify-content:center" onclick="addGrailQueue()">+ 加入多从者 120 级队列</button>
+        </div>
+        <div>
+          <div id="grailResultArea"></div>
+          <div id="grailQueueArea" style="margin-top:14px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Planner 3: 310 & Class Score Action Plan -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>溢流 QP 消化：未 310 五星 &amp; 星图补全路线</h2>
+          <span class="en">310 &amp; CLASS SCORE ACTION PLAN</span>
+        </div>
+        <span class="pill-tag pill-green" id="loreActionTag">—</span>
+      </div>
+      <div class="grid-2">
+        <div>
+          <div style="font-size:12.5px;color:var(--gold-bright);font-weight:700;margin-bottom:8px">待补 310 的五星从者 (优先消耗结晶与溢出 QP)</div>
+          <div class="checklist-grid" id="ssrNot310Grid"></div>
+        </div>
+        <div>
+          <div style="font-size:12.5px;color:var(--cyan-bright);font-weight:700;margin-bottom:8px">职阶星图收尾与补全优先级</div>
+          <table class="chaldea-table">
+            <thead>
+              <tr><th>职阶星图</th><th>剩余节点</th><th>星冠结晶</th><th>推荐优先级</th></tr>
+            </thead>
+            <tbody id="csRoadmapBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Planner 4: Bond SQ Mining -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>羁绊挖石与梦火规划队列</h2>
+          <span class="en">BOND SQ MINING QUEUE</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div class="chip-group" id="bondQueueFilter">
+            <button class="chip active" data-bf="high">羁绊 10~14 (冲30石)</button>
+            <button class="chip" data-bf="mid">羁绊 6~9 (冲10绊)</button>
+          </div>
+          <span class="pill-tag pill-gold" id="bondSyncTag">已勾选 0 项</span>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="chaldea-table">
+          <thead>
+            <tr>
+              <th style="width:42px">规划</th>
+              <th>从者</th>
+              <th>星级 / 职阶</th>
+              <th>当前羁绊</th>
+              <th>累计羁绊点数</th>
+              <th>阶段收益与规划建议</th>
+            </tr>
+          </thead>
+          <tbody id="bondMiningBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer-note">
+    CHALDEAS SPIRIT ORIGIN TERMINAL // 非官方开源工具（MIT）· 纯本地离线运行，不上传任何账号数据 · 游戏角色与素材版权归原官方所有，仅引用 Atlas Academy 公开 API // 支持随时拖入新 toplogin_*.json 实时更新
+  </footer>
+</div>
+
+<script>
+const SVT_DICT = {"100100":["阿尔托莉雅·潘德拉贡",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1001000.png",2],"100200":["阿尔托莉雅·潘德拉贡〔Alter〕",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1002000.png",3],"100300":["阿尔托莉雅·潘德拉贡〔Lily〕",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1003000.png",4],"100500":["尼禄·克劳狄乌斯",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1005000.png",5],"100600":["尼禄·克劳狄乌斯〔新娘〕",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1006000.png",90],"100700":["高文",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1007000.png",123],"100800":["齐格飞",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1008000.png",6],"100900":["莫德雷德",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1009000.png",76],"101000":["伊丽莎白·巴托里〔勇者〕",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1010000.png",138],"101200":["贝德维尔",3,"saber","https://static.atlasacademy.io/CN/Faces/f_1012000.png",126],"101300":["盖乌斯·尤利乌斯·恺撒",3,"saber","https://static.atlasacademy.io/CN/Faces/f_1013000.png",7],"101400":["弗格斯·马克·罗伊",3,"saber","https://static.atlasacademy.io/CN/Faces/f_1014000.png",72],"101700":["宫本武藏",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1017000.png",153],"101800":["阿蒂拉",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1018000.png",8],"101900":["罗摩",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1019000.png",101],"102000":["兰斯洛特",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1020000.png",121],"102200":["吉尔·德·雷",3,"saber","https://static.atlasacademy.io/CN/Faces/f_1022000.png",9],"102600":["骑士迪昂",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1026000.png",10],"102700":["冲田总司",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1027000.png",68],"102800":["两仪式",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1028000.png",91],"102900":["亚瑟·潘德拉贡〔Prototype〕",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1029000.png",160],"103000":["铃鹿御前",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1030000.png",165],"103100":["弗兰肯斯坦",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1031000.png",176],"103200":["柳生但马守宗矩",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1032000.png",187],"103300":["齐格鲁德",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1033000.png",213],"103400":["女王梅芙",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1034000.png",221],"103500":["迪尔姆德·奥迪那",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1035000.png",223],"103600":["兰陵王",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1036000.png",227],"103700":["红阎魔",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1037000.png",234],"103800":["伊阿宋",1,"saber","https://static.atlasacademy.io/CN/Faces/f_1038000.png",254],"103900":["拉克什米·芭伊",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1039000.png",245],"104000":["葛饰北斋",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1040000.png",264],"104100":["阿斯托尔福",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1041000.png",270],"104200":["狄俄斯库里",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1042000.png",278],"104300":["罗兰",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1043000.png",344],"104400":["斋藤一",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1044000.png",293],"104500":["巴御前",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1045000.png",290],"104600":["伊吹童子",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1046000.png",299],"104700":["渡边纲",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1047000.png",298],"104800":["迦尔纳〔圣诞〕",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1048000.png",301],"104900":["千子村正",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1049000.png",302],"105000":["妖精骑士高文",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1050000.png",310],"105100":["冲田总司〔Alter〕",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1051000.png",317],"105200":["查理曼",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1052000.png",343],"105300":["征氏姐妹",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1053000.png",337],"105400":["加雷斯",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1054000.png",354],"105500":["山南敬助",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1055000.png",363],"105600":["美杜莎",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1056000.png",384],"105700":["瑟坦特",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1057000.png",379],"105800":["忒修斯",3,"saber","https://static.atlasacademy.io/CN/Faces/f_1058000.png",396],"105900":["大和武尊",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1059000.png",402],"106000":["宫本伊织",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1060000.png",405],"106100":["理查一世",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1061000.png",432],"106200":["黑姬",4,"saber","https://static.atlasacademy.io/CN/Faces/f_1062000.png",434],"106300":["Passionlip",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1063000.png",445],"106400":["近藤勇",5,"saber","https://static.atlasacademy.io/CN/Faces/f_1064000.png",456],"200100":["卫宫",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2001000.png",11],"200200":["吉尔伽美什",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2002000.png",12],"200300":["罗宾汉",3,"archer","https://static.atlasacademy.io/CN/Faces/f_2003000.png",13],"200500":["阿塔兰忒",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2005000.png",14],"200600":["大卫",3,"archer","https://static.atlasacademy.io/CN/Faces/f_2006000.png",63],"200800":["崔斯坦",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2008000.png",122],"200900":["俄里翁",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2009000.png",60],"201000":["比利小子",3,"archer","https://static.atlasacademy.io/CN/Faces/f_2010000.png",105],"201100":["尼古拉·特斯拉",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2011000.png",77],"201200":["尤瑞艾莉",3,"archer","https://static.atlasacademy.io/CN/Faces/f_2012000.png",15],"201300":["阿拉什",1,"archer","https://static.atlasacademy.io/CN/Faces/f_2013000.png",16],"201400":["俵藤太",3,"archer","https://static.atlasacademy.io/CN/Faces/f_2014000.png",125],"201500":["阿周那",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2015000.png",84],"201600":["卫宫〔Alter〕",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2016000.png",157],"201800":["幼吉尔",3,"archer","https://static.atlasacademy.io/CN/Faces/f_2018000.png",95],"202000":["伊什塔尔",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2020000.png",142],"202100":["巴御前",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2021000.png",184],"202200":["阿蒂拉·the·San〔ta〕",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2022000.png",197],"202300":["詹姆斯·莫里亚蒂",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2023000.png",156],"202400":["织田信长",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2024000.png",69],"202500":["安妮·伯妮＆玛莉·瑞德",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2025000.png",131],"202600":["阿尔托莉雅·潘德拉贡",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2026000.png",129],"202700":["克洛伊·冯·爱因兹贝伦",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2027000.png",137],"202800":["海伦娜·布拉瓦茨基",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2028000.png",180],"202900":["浅上藤乃",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2029000.png",200],"203000":["喀戎",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2030000.png",207],"203100":["拿破仑",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2031000.png",212],"203200":["贞德",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2032000.png",216],"203300":["马嘶",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2033000.png",248],"203400":["威廉·退尔",3,"archer","https://static.atlasacademy.io/CN/Faces/f_2034000.png",246],"203500":["帕里斯",2,"archer","https://static.atlasacademy.io/CN/Faces/f_2035000.png",255],"203600":["刑部姬",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2036000.png",262],"203700":["灾星简",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2037000.png",269],"203800":["超人俄里翁",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2038000.png",272],"203900":["南丁格尔〔圣诞〕",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2039000.png",271],"204000":["清少纳言",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2040000.png",276],"204100":["织田信胜",1,"archer","https://static.atlasacademy.io/CN/Faces/f_2041000.png",294],"204200":["伊莉雅丝菲尔·冯·爱因兹贝伦",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2042000.png",286],"204300":["妖精骑士崔斯坦",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2043000.png",311],"204400":["阿纳斯塔西娅＆维",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2044000.png",318],"204500":["芝诺比阿",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2045000.png",325],"204600":["源为朝",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2046000.png",350],"204700":["高杉晋作",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2047000.png",375],"204800":["杜尔伽",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2048000.png",383],"204900":["ＵＤＫ－巴格斯特",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2049000.png",391],"205000":["托勒密",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2050000.png",394],"205100":["杉谷善住坊",3,"archer","https://static.atlasacademy.io/CN/Faces/f_2051000.png",395],"205200":["杂贺孙一",4,"archer","https://static.atlasacademy.io/CN/Faces/f_2052000.png",399],"205300":["图坦卡蒙",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2053000.png",427],"205400":["幼体／提亚马特",5,"archer","https://static.atlasacademy.io/CN/Faces/f_2054000.png",450],"300100":["库·丘林",3,"lancer","https://static.atlasacademy.io/CN/Faces/f_3001000.png",17],"300200":["迪尔姆德·奥迪那",3,"lancer","https://static.atlasacademy.io/CN/Faces/f_3002000.png",71],"300300":["弗拉德三世〔EXTRA〕",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3003000.png",140],"300400":["迦尔纳",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3004000.png",85],"300500":["伊丽莎白·巴托里",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3005000.png",18],"300600":["武藏坊弁庆",2,"lancer","https://static.atlasacademy.io/CN/Faces/f_3006000.png",19],"300700":["库·丘林〔Prototype〕",3,"lancer","https://static.atlasacademy.io/CN/Faces/f_3007000.png",20],"300800":["恩奇都",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3008000.png",143],"300900":["列奥尼达一世",2,"lancer","https://static.atlasacademy.io/CN/Faces/f_3009000.png",21],"301000":["罗穆路斯",3,"lancer","https://static.atlasacademy.io/CN/Faces/f_3010000.png",22],"301100":["芬恩·麦克库尔",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3011000.png",87],"301200":["布伦希尔德",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3012000.png",88],"301300":["斯卡哈",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3013000.png",70],"301400":["宝藏院胤舜",3,"lancer","https://static.atlasacademy.io/CN/Faces/f_3014000.png",186],"301600":["赫克托耳",3,"lancer","https://static.atlasacademy.io/CN/Faces/f_3016000.png",64],"301700":["李书文",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3017000.png",102],"301900":["阿尔托莉雅·潘德拉贡〔Alter〕",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3019000.png",78],"302000":["阿尔托莉雅·潘德拉贡",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3020000.png",119],"302400":["玉藻前",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3024000.png",128],"302500":["清姬",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3025000.png",134],"302600":["贞德·Alter·Santa·Lily",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3026000.png",141],"302700":["美杜莎",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3027000.png",146],"302800":["豹人",3,"lancer","https://static.atlasacademy.io/CN/Faces/f_3028000.png",148],"302900":["源赖光",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3029000.png",181],"303000":["帕尔瓦蒂",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3030000.png",183],"303100":["莲偶",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3031000.png",193],"303200":["埃列什基伽勒",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3032000.png",196],"303300":["瓦尔基里",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3033000.png",214],"303400":["茨木童子",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3034000.png",217],"303500":["忠贞",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3035000.png",228],"303600":["布拉达曼特",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3036000.png",232],"303800":["长尾景虎",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3038000.png",252],"303900":["加雷斯",2,"lancer","https://static.atlasacademy.io/CN/Faces/f_3039000.png",256],"304000":["谜之Alterego·Λ",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3040000.png",266],"304100":["凯妮斯",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3041000.png",279],"304200":["罗穆路斯·奎里努斯",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3042000.png",280],"304300":["宇津见绘里濑",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3043000.png",283],"304400":["雏罂",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3044000.png",288],"304600":["弗栗多",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3046000.png",300],"304700":["珀西瓦尔",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3047000.png",313],"304800":["妖精骑士兰斯洛特",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3048000.png",312],"304900":["玛丽·安宁",1,"lancer","https://static.atlasacademy.io/CN/Faces/f_3049000.png",341],"305000":["坂本龙马",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3050000.png",329],"305100":["堂·吉诃德",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3051000.png",347],"305300":["布里托玛特",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3053000.png",368],"305400":["怖军",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3054000.png",381],"305500":["多布雷尼亚·尼基季奇",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3055000.png",419],"305600":["梵高〔矿工〕",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3056000.png",428],"305700":["比肖内",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3057000.png",433],"305800":["阿育王",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3058000.png",439],"305900":["因陀罗",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3059000.png",442],"306000":["美游·艾德费尔特",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3060000.png",449],"306100":["原田左之助",4,"lancer","https://static.atlasacademy.io/CN/Faces/f_3061000.png",455],"306200":["伊丽莎白·巴托里",5,"lancer","https://static.atlasacademy.io/CN/Faces/f_3062000.png",457],"400100":["歌果",3,"rider","https://static.atlasacademy.io/CN/Faces/f_4001000.png",23],"400200":["伊斯坎达尔",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4002000.png",108],"400300":["弗朗西斯·德雷克",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4003000.png",65],"400400":["阿斯托尔福",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4004000.png",94],"400600":["乔尔乔斯",2,"rider","https://static.atlasacademy.io/CN/Faces/f_4006000.png",24],"400800":["爱迪·萨奇",2,"rider","https://static.atlasacademy.io/CN/Faces/f_4008000.png",25],"400900":["安妮·伯妮＆玛莉·瑞德",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4009000.png",66],"401100":["布狄卡",3,"rider","https://static.atlasacademy.io/CN/Faces/f_4011000.png",26],"401200":["奥斯曼狄斯",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4012000.png",118],"401300":["女王梅芙",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4013000.png",99],"401400":["牛若丸",3,"rider","https://static.atlasacademy.io/CN/Faces/f_4014000.png",27],"401500":["亚历山大",3,"rider","https://static.atlasacademy.io/CN/Faces/f_4015000.png",28],"401700":["玛丽·安托瓦内特",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4017000.png",29],"401800":["魁札尔·科亚特尔",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4018000.png",144],"401900":["玛尔达",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4019000.png",30],"402200":["阿尔托莉雅·潘德拉贡〔圣诞Alter〕",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4022000.png",73],"402300":["坂田金时",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4023000.png",115],"402400":["莫德雷德",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4024000.png",132],"402500":["克里斯托弗·哥伦布",3,"rider","https://static.atlasacademy.io/CN/Faces/f_4025000.png",172],"402600":["伊什塔尔",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4026000.png",182],"402700":["阿尔托莉雅·潘德拉贡〔Alter〕",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4027000.png",179],"402800":["伊凡雷帝",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4028000.png",205],"402900":["阿喀琉斯",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4029000.png",206],"403000":["坂本龙马",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4030000.png",211],"403100":["丹驹",3,"rider","https://static.atlasacademy.io/CN/Faces/f_4031000.png",231],"403200":["莱妮丝",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4032000.png",241],"403400":["巴沙洛缪·罗伯茨",1,"rider","https://static.atlasacademy.io/CN/Faces/f_4034000.png",257],"403500":["莱昂纳多·达·芬奇",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4035000.png",253],"403600":["卡米拉",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4036000.png",263],"403700":["尼莫",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4037000.png",296],"403800":["奥德修斯",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4038000.png",277],"403900":["曼迪卡尔多",3,"rider","https://static.atlasacademy.io/CN/Faces/f_4039000.png",273],"404000":["欧罗巴",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4040000.png",274],"404100":["紫式部",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4041000.png",291],"404200":["哈贝特洛特",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4042000.png",315],"404300":["太公望",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4043000.png",331],"404400":["多布雷尼亚·尼基季奇",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4044000.png",332],"404500":["凯妮斯",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4045000.png",322],"404600":["伊丽莎白·巴托里〔灰姑娘〕",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4046000.png",326],"404700":["君士坦丁十一世",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4047000.png",342],"404800":["曲亭马琴",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4048000.png",349],"404900":["黄飞虎",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4049000.png",366],"405000":["铃鹿御前〔暑假〕",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4050000.png",387],"405200":["武田晴信",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4052000.png",397],"405300":["尼莫〔圣诞〕",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4053000.png",401],"405500":["安德洛墨达",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4055000.png",406],"405700":["尼莫／诺亚",5,"rider","https://static.atlasacademy.io/CN/Faces/f_4057000.png",452],"405800":["克里姆希尔德",4,"rider","https://static.atlasacademy.io/CN/Faces/f_4058000.png",446],"500100":["美狄亚",3,"caster","https://static.atlasacademy.io/CN/Faces/f_5001000.png",31],"500200":["吉尔·德·雷",3,"caster","https://static.atlasacademy.io/CN/Faces/f_5002000.png",32],"500300":["玉藻前",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5003000.png",62],"500400":["童谣",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5004000.png",74],"500500":["汉斯·克里斯蒂安·安徒生",2,"caster","https://static.atlasacademy.io/CN/Faces/f_5005000.png",33],"500700":["威廉·莎士比亚",2,"caster","https://static.atlasacademy.io/CN/Faces/f_5007000.png",34],"500800":["梅林",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5008000.png",150],"500900":["莱昂纳多·达·芬奇",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5009000.png",127],"501000":["冯·霍恩海姆·帕拉塞尔苏斯",3,"caster","https://static.atlasacademy.io/CN/Faces/f_5010000.png",79],"501100":["查尔斯·巴贝奇",3,"caster","https://static.atlasacademy.io/CN/Faces/f_5011000.png",80],"501200":["尼托克丽丝",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5012000.png",120],"501400":["梅菲斯托费勒斯",3,"caster","https://static.atlasacademy.io/CN/Faces/f_5014000.png",35],"501500":["沃尔夫冈·阿马德乌斯·莫扎特",1,"caster","https://static.atlasacademy.io/CN/Faces/f_5015000.png",36],"501600":["杰罗尼莫",3,"caster","https://static.atlasacademy.io/CN/Faces/f_5016000.png",104],"501700":["美狄亚〔Lily〕",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5017000.png",67],"501800":["吉尔伽美什",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5018000.png",145],"501900":["诸葛孔明〔埃尔梅罗Ⅱ世〕",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5019000.png",37],"502000":["爱丽丝菲尔〔天之衣〕",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5020000.png",111],"502100":["库·丘林",3,"caster","https://static.atlasacademy.io/CN/Faces/f_5021000.png",38],"502200":["西行者",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5022000.png",113],"502300":["海伦娜·布拉瓦茨基",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5023000.png",100],"502500":["托马斯·爱迪生",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5025000.png",103],"502600":["伊丽莎白·巴托里〔万圣节〕",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5026000.png",61],"502700":["玛丽·安托瓦内特",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5027000.png",130],"502800":["伊莉雅丝菲尔·冯·爱因兹贝伦",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5028000.png",136],"503000":["山鲁佐德",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5030000.png",169],"503200":["尼禄·克劳狄乌斯",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5032000.png",175],"503300":["喀耳刻",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5033000.png",192],"503400":["示巴女王",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5034000.png",194],"503500":["阿纳斯塔西娅",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5035000.png",201],"503600":["阿维斯布隆",3,"caster","https://static.atlasacademy.io/CN/Faces/f_5036000.png",203],"503800":["齐格",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5038000.png",208],"503900":["斯卡哈·斯卡蒂",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5039000.png",215],"504000":["酒吞童子",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5040000.png",225],"504100":["美游·艾德费尔特",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5041000.png",236],"504200":["紫式部",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5042000.png",237],"504300":["阿斯克勒庇俄斯",3,"caster","https://static.atlasacademy.io/CN/Faces/f_5043000.png",249],"504400":["陈宫",2,"caster","https://static.atlasacademy.io/CN/Faces/f_5044000.png",258],"504500":["阿尔托莉雅·卡斯特",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5045000.png",284],"504600":["克莱恩小姐",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5046000.png",307],"504700":["大黑天",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5047000.png",340],"504800":["夏洛特·科黛",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5048000.png",319],"504900":["出云阿国",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5049000.png",327],"505000":["玛尔达〔圣诞〕",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5050000.png",330],"505100":["张角",3,"caster","https://static.atlasacademy.io/CN/Faces/f_5051000.png",348],"505200":["周照",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5052000.png",358],"505300":["雨之魔女梣",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5053000.png",385],"505400":["由井正雪",4,"caster","https://static.atlasacademy.io/CN/Faces/f_5054000.png",404],"505500":["久远寺有珠",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5055000.png",415],"505800":["小野小町",5,"caster","https://static.atlasacademy.io/CN/Faces/f_5058000.png",435],"600100":["佐佐木小次郎",1,"assassin","https://static.atlasacademy.io/CN/Faces/f_6001000.png",39],"600200":["咒腕哈桑",2,"assassin","https://static.atlasacademy.io/CN/Faces/f_6002000.png",40],"600300":["百貌哈桑",3,"assassin","https://static.atlasacademy.io/CN/Faces/f_6003000.png",110],"600500":["雾都弃子",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6005000.png",75],"600700":["亨利·杰基尔＆海德",3,"assassin","https://static.atlasacademy.io/CN/Faces/f_6007000.png",81],"600800":["克娄巴特拉",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6008000.png",139],"600900":["静谧哈桑",3,"assassin","https://static.atlasacademy.io/CN/Faces/f_6009000.png",124],"601000":["斯忒诺",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6010000.png",41],"601100":["匕见",3,"assassin","https://static.atlasacademy.io/CN/Faces/f_6011000.png",42],"601200":["夏尔·亨利·桑松",2,"assassin","https://static.atlasacademy.io/CN/Faces/f_6012000.png",43],"601300":["剧院魅影",2,"assassin","https://static.atlasacademy.io/CN/Faces/f_6013000.png",44],"601400":["玛塔·哈丽",1,"assassin","https://static.atlasacademy.io/CN/Faces/f_6014000.png",45],"601500":["卫宫〔Assassin〕",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6015000.png",109],"601700":["卡米拉",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6017000.png",46],"601800":["谜之女主角X",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6018000.png",86],"601900":["风魔小太郎",3,"assassin","https://static.atlasacademy.io/CN/Faces/f_6019000.png",117],"602100":["酒吞童子",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6021000.png",112],"602300":["两仪式",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6023000.png",92],"602400":["斯卡哈",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6024000.png",133],"602500":["“山中老人”",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6025000.png",154],"602600":["燕青",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6026000.png",159],"602700":["周照",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6027000.png",170],"602800":["尼托克丽丝",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6028000.png",177],"602900":["望月千代女",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6029000.png",185],"603000":["加藤段藏",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6030000.png",188],"603100":["刑部姬",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6031000.png",189],"603200":["塞弥拉弥斯",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6032000.png",199],"603300":["冈田以藏",3,"assassin","https://static.atlasacademy.io/CN/Faces/f_6033000.png",210],"603400":["牛若丸",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6034000.png",218],"603500":["雏罂",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6035000.png",230],"603600":["李书文",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6036000.png",235],"603700":["迦摩",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6037000.png",239],"603800":["夏洛特·科黛",1,"assassin","https://static.atlasacademy.io/CN/Faces/f_6038000.png",259],"603900":["格蕾",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6039000.png",243],"604000":["冲田·J·总司",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6040000.png",267],"604100":["鬼一法眼",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6041000.png",304],"604200":["光之高扬斯卡娅",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6042000.png",314],"604300":["奥特琳德",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6043000.png",361],"604400":["希露德",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6044000.png",360],"604500":["斯露德",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6045000.png",359],"604600":["吾绰",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6046000.png",365],"604700":["特斯卡特利波卡",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6047000.png",371],"604800":["洛库斯塔",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6048000.png",378],"604900":["果心居士",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6049000.png",380],"605000":["耀星哈桑",4,"assassin","https://static.atlasacademy.io/CN/Faces/f_6050000.png",408],"605100":["河上彦斋",5,"assassin","https://static.atlasacademy.io/CN/Faces/f_6051000.png",453],"700100":["赫拉克勒斯",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7001000.png",47],"700200":["兰斯洛特",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7002000.png",48],"700300":["虎狼",3,"berserker","https://static.atlasacademy.io/CN/Faces/f_7003000.png",49],"700400":["弗兰肯斯坦",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7004000.png",82],"700500":["斯巴达克斯",1,"berserker","https://static.atlasacademy.io/CN/Faces/f_7005000.png",50],"700600":["坂田金时",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7006000.png",51],"700700":["弗拉德三世",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7007000.png",52],"700800":["贝奥武夫",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7008000.png",89],"700900":["阿斯忒里俄斯",1,"berserker","https://static.atlasacademy.io/CN/Faces/f_7009000.png",53],"701000":["卡利古拉",2,"berserker","https://static.atlasacademy.io/CN/Faces/f_7010000.png",54],"701100":["大流士三世",3,"berserker","https://static.atlasacademy.io/CN/Faces/f_7011000.png",55],"701300":["清姬",3,"berserker","https://static.atlasacademy.io/CN/Faces/f_7013000.png",56],"701400":["南丁格尔",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7014000.png",97],"701500":["血斧埃里克",2,"berserker","https://static.atlasacademy.io/CN/Faces/f_7015000.png",57],"701600":["玉藻猫",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7016000.png",58],"702000":["库·丘林〔Alter〕",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7020000.png",98],"702200":["茨木童子",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7022000.png",116],"702300":["源赖光",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7023000.png",114],"702400":["谜之女主角X〔Alter〕",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7024000.png",155],"702500":["土方岁三",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7025000.png",161],"702600":["茶茶",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7026000.png",162],"702700":["彭忒西勒亚",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7027000.png",171],"702800":["保罗·班扬",1,"berserker","https://static.atlasacademy.io/CN/Faces/f_7028000.png",174],"702900":["织田信长",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7029000.png",178],"703000":["阿塔兰忒〔Alter〕",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7030000.png",202],"703100":["贞德〔Alter〕",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7031000.png",219],"703200":["重瞳",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7032000.png",226],"703300":["阿周那〔Alter〕",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7033000.png",247],"703400":["莎乐美",2,"berserker","https://static.atlasacademy.io/CN/Faces/f_7034000.png",260],"703500":["森长可",3,"berserker","https://static.atlasacademy.io/CN/Faces/f_7035000.png",251],"703600":["宫本武藏",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7036000.png",261],"703700":["鬼女红叶",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7037000.png",282],"703800":["布伦希尔德",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7038000.png",287],"703900":["伽拉忒亚",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7039000.png",306],"704000":["摩根",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7040000.png",309],"704100":["清少纳言",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7041000.png",323],"704200":["克里姆希尔德",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7042000.png",345],"704300":["伊吹童子",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7043000.png",355],"704400":["千利休",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7044000.png",362],"704600":["难敌",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7046000.png",382],"704700":["阿尔托莉雅·卡斯特",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7047000.png",386],"704800":["永仓新八",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7048000.png",398],"704900":["静希草十郎",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7049000.png",414],"705000":["娄希",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7050000.png",429],"705100":["莉莉丝",5,"berserker","https://static.atlasacademy.io/CN/Faces/f_7051000.png",440],"705200":["吾绰",4,"berserker","https://static.atlasacademy.io/CN/Faces/f_7052000.png",447],"800100":["玛修·基列莱特",3,"shielder","https://static.atlasacademy.io/CN/Faces/f_8001000.png",1],"900100":["贞德",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9001000.png",59],"900200":["天草四郎",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9002000.png",93],"900400":["玛尔达",4,"ruler","https://static.atlasacademy.io/CN/Faces/f_9004000.png",135],"900500":["夏洛克·福尔摩斯",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9005000.png",173],"900600":["祖政",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9006000.png",229],"900700":["魁札尔·科亚特尔〔桑巴／圣诞〕",4,"ruler","https://static.atlasacademy.io/CN/Faces/f_9007000.png",233],"900800":["阿斯特赖亚",4,"ruler","https://static.atlasacademy.io/CN/Faces/f_9008000.png",242],"900900":["阿尔托莉雅·潘德拉贡",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9009000.png",265],"901000":["卑弥呼",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9010000.png",292],"901100":["阿摩耳〔卡莲〕",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9011000.png",305],"901200":["莱昂纳多·达·芬奇",4,"ruler","https://static.atlasacademy.io/CN/Faces/f_9012000.png",320],"901300":["詹姆斯·莫里亚蒂",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9013000.png",346],"901400":["斯卡哈·斯卡蒂",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9014000.png",357],"901500":["壹与",4,"ruler","https://static.atlasacademy.io/CN/Faces/f_9015000.png",364],"901600":["女教皇若安",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9016000.png",374],"901700":["梅柳齐娜",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9017000.png",390],"901800":["上杉谦信",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9018000.png",400],"901900":["梅塔特隆·贞德",5,"ruler","https://static.atlasacademy.io/CN/Faces/f_9019000.png",438],"1000100":["Passionlip",4,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10001000.png",164],"1000200":["Meltryllis",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10002000.png",163],"1000300":["瞑生院祈荒",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10003000.png",167],"1000400":["机械伊丽亲",4,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10004000.png",190],"1000500":["机械伊丽亲Ⅱ号机",4,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10005000.png",191],"1000700":["冲田总司〔Alter〕",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10007000.png",209],"1000800":["志度内",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10008000.png",224],"1000900":["Kingprotea",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10009000.png",238],"1001000":["芦屋道满",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10010000.png",297],"1001100":["马纳南·麦克·利尔〔巴泽特〕",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10011000.png",336],"1001200":["太岁星君",4,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10012000.png",338],"1001300":["超级班扬",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10013000.png",339],"1001400":["方巿",3,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10014000.png",352],"1001500":["格里戈里·拉斯普京",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10015000.png",369],"1001600":["幼体／提亚马特",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10016000.png",376],"1001700":["响＆千键",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10017000.png",416],"1001800":["Kazuradrop",5,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10018000.png",426],"1001900":["热内斯·克莱恩",4,"alterEgo","https://static.atlasacademy.io/CN/Faces/f_10019000.png",451],"1100100":["安哥拉曼纽",0,"avenger","https://static.atlasacademy.io/CN/Faces/f_11001000.png",107],"1100200":["岩窟王",5,"avenger","https://static.atlasacademy.io/CN/Faces/f_11002000.png",96],"1100300":["贞德〔Alter〕",5,"avenger","https://static.atlasacademy.io/CN/Faces/f_11003000.png",106],"1100400":["戈耳工",4,"avenger","https://static.atlasacademy.io/CN/Faces/f_11004000.png",147],"1100500":["黑森·罗伯",4,"avenger","https://static.atlasacademy.io/CN/Faces/f_11005000.png",158],"1100600":["安东尼奥·萨列里",3,"avenger","https://static.atlasacademy.io/CN/Faces/f_11006000.png",204],"1100700":["织田信长",5,"avenger","https://static.atlasacademy.io/CN/Faces/f_11007000.png",250],"1100900":["太空伊什塔尔",5,"avenger","https://static.atlasacademy.io/CN/Faces/f_11009000.png",268],"1101000":["平景清",5,"avenger","https://static.atlasacademy.io/CN/Faces/f_11010000.png",303],"1101100":["迦摩",5,"avenger","https://static.atlasacademy.io/CN/Faces/f_11011000.png",321],"1101200":["谜之兰丸X",4,"avenger","https://static.atlasacademy.io/CN/Faces/f_11012000.png",328],"1101300":["玛丽·安托瓦内特〔Alter〕",5,"avenger","https://static.atlasacademy.io/CN/Faces/f_11013000.png",407],"1101400":["宇津见绘里濑",4,"avenger","https://static.atlasacademy.io/CN/Faces/f_11014000.png",356],"1101500":["尼托克丽丝〔Alter〕",5,"avenger","https://static.atlasacademy.io/CN/Faces/f_11015000.png",370],"1101600":["克洛伊·冯·爱因兹贝伦",4,"avenger","https://static.atlasacademy.io/CN/Faces/f_11016000.png",388],"1101700":["岩窟王　基督山",5,"avenger","https://static.atlasacademy.io/CN/Faces/f_11017000.png",409],"1101800":["源赖光／丑御前",5,"avenger","https://static.atlasacademy.io/CN/Faces/f_11018000.png",403],"1101900":["方巿",4,"avenger","https://static.atlasacademy.io/CN/Faces/f_11019000.png",420],"1102100":["藤堂平助",4,"avenger","https://static.atlasacademy.io/CN/Faces/f_11021000.png",454],"1102200":["终结的伊丽莎白",4,"avenger","https://static.atlasacademy.io/CN/Faces/f_11022000.png",458],"1700100":["所罗门",5,"loreGrandCaster","https://static.atlasacademy.io/CN/Faces/f_17001000.png",83],"2300100":["BB",4,"moonCancer","https://static.atlasacademy.io/CN/Faces/f_23001000.png",166],"2300200":["BB",5,"moonCancer","https://static.atlasacademy.io/CN/Faces/f_23002000.png",220],"2300300":["伟大的石像神",5,"moonCancer","https://static.atlasacademy.io/CN/Faces/f_23003000.png",244],"2300400":["瞑生院祈荒",5,"moonCancer","https://static.atlasacademy.io/CN/Faces/f_23004000.png",285],"2300500":["Archetype：Earth",5,"moonCancer","https://static.atlasacademy.io/CN/Faces/f_23005000.png",351],"2300600":["ＢＢ迪拜",5,"moonCancer","https://static.atlasacademy.io/CN/Faces/f_23006000.png",421],"2300700":["岸波白野",4,"moonCancer","https://static.atlasacademy.io/CN/Faces/f_23007000.png",424],"2300800":["岸波白野",4,"moonCancer","https://static.atlasacademy.io/CN/Faces/f_23008000.png",425],"2300900":["谜之代行者C.I.E.L",5,"moonCancer","https://static.atlasacademy.io/CN/Faces/f_23009000.png",418],"2301000":["特诺奇蒂特兰",4,"moonCancer","https://static.atlasacademy.io/CN/Faces/f_23010000.png",422],"2301100":["玉兔",5,"moonCancer","https://static.atlasacademy.io/CN/Faces/f_23011000.png",448],"2500100":["阿比盖尔·威廉姆斯",5,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25001000.png",195],"2500200":["葛饰北斋",5,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25002000.png",198],"2500300":["谜之女主角XX",4,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25003000.png",222],"2500400":["琰女",5,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25004000.png",275],"2500500":["旅行者",5,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25005000.png",281],"2500600":["梵高",5,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25006000.png",295],"2500700":["阿比盖尔·威廉姆斯〔夏〕",5,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25007000.png",289],"2500800":["谜之偶像X〔Alter〕",4,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25008000.png",308],"2500900":["暗之高扬斯卡娅",5,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25009000.png",334],"2501000":["雅克·德·莫莱",5,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25010000.png",324],"2501100":["库库尔坎",5,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25011000.png",373],"2501200":["诺克娜蕾·雅兰杜",4,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25012000.png",389],"2501300":["旺吉娜",5,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25013000.png",393],"2501400":["苍崎青子",5,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25014000.png",413],"2501600":["谜之女主角XX〔Alter〕",4,"foreigner","https://static.atlasacademy.io/CN/Faces/f_25016000.png",423],"2800100":["奥伯龙",5,"pretender","https://static.atlasacademy.io/CN/Faces/f_28001000.png",316],"2800200":["赫费斯提翁",4,"pretender","https://static.atlasacademy.io/CN/Faces/f_28002000.png",335],"2800300":["阿瓦隆女士",5,"pretender","https://static.atlasacademy.io/CN/Faces/f_28003000.png",353],"2800400":["九纹龙伊丽莎",4,"pretender","https://static.atlasacademy.io/CN/Faces/f_28004000.png",367],"2800500":["特拉洛克",4,"pretender","https://static.atlasacademy.io/CN/Faces/f_28005000.png",372],"2800600":["凯特·库·米可科尔",4,"pretender","https://static.atlasacademy.io/CN/Faces/f_28006000.png",392],"2800700":["亚历山德罗·迪·卡利奥斯特罗",4,"pretender","https://static.atlasacademy.io/CN/Faces/f_28007000.png",410],"2800800":["阿比盖尔·威廉姆斯〔圣诞〕",4,"pretender","https://static.atlasacademy.io/CN/Faces/f_28008000.png",430],"2800900":["Phantasmoon",5,"pretender","https://static.atlasacademy.io/CN/Faces/f_28009000.png",431],"2801000":["但丁·阿利吉耶里",5,"pretender","https://static.atlasacademy.io/CN/Faces/f_28010000.png",437],"2801100":["堤丰·厄斐墨洛斯",5,"pretender","https://static.atlasacademy.io/CN/Faces/f_28011000.png",441],"2801200":["所罗门",5,"pretender","https://static.atlasacademy.io/CN/Faces/f_28012000.png",459],"3300100":["所多玛之兽／德拉科",5,"beast","https://static.atlasacademy.io/CN/Faces/f_33001000.png",377],"3300200":["埃列什基伽勒",5,"beastEresh","https://static.atlasacademy.io/CN/Faces/f_33002000.png",417],"4000100":["Ｕ－奥尔加玛丽",5,"unBeastOlgaMarie","https://static.atlasacademy.io/CN/Faces/f_40001000.png",444],"9935400":["提亚马特",5,"beastII","https://static.atlasacademy.io/CN/Faces/f_99354000.png",149],"9935500":["盖提亚",5,"beastI","https://static.atlasacademy.io/CN/Faces/f_99355000.png",151],"9935530":["所罗门",5,"caster","https://static.atlasacademy.io/CN/Faces/f_99355300.png",152],"9939130":["BeastⅢ／R",5,"beastIIIR","https://static.atlasacademy.io/CN/Faces/f_99391300.png",168],"9941730":["BeastⅢ／L",5,"beastIIIL","https://static.atlasacademy.io/CN/Faces/f_99417300.png",240],"9943610":["Beast Ⅳ",5,"beastIV","https://static.atlasacademy.io/CN/Faces/f_99436100.png",333],"9945590":["Ｅ－火玛丽",0,"uOlgaMarieFlareCollection","https://static.atlasacademy.io/CN/Faces/f_99455900.png",411],"9945600":["Ｅ－水玛丽",0,"uOlgaMarieAquaCollection","https://static.atlasacademy.io/CN/Faces/f_99456000.png",412],"9946280":["Ｅ－宏玛丽",0,"uOlgaMarieGrandCollection","https://static.atlasacademy.io/CN/Faces/f_99462800.png",436],"9946760":["Ｅ－星玛丽",0,"uOlgaMarieStellarCollection","https://static.atlasacademy.io/CN/Faces/f_99467600.png",443],"9947530":["马里斯·迦勒底亚斯",0,"beastVII","https://static.atlasacademy.io/CN/Faces/f_99475300.png",460]};
+const ITEM_DICT = {"16":["圣晶片","https://static.atlasacademy.io/CN/Items/16.png","stoneFragments"],"46":["纯净棱镜","https://static.atlasacademy.io/CN/Items/46.png","purePri"],"48":["巡灵之叶","https://static.atlasacademy.io/CN/Items/48.png","revivalItem"],"50":["星光之砂","https://static.atlasacademy.io/CN/Items/50.png","skillLvUp"],"51":["新星火炬","https://static.atlasacademy.io/CN/Items/51.png","skillLvUp"],"52":["明星火炬","https://static.atlasacademy.io/CN/Items/52.png","skillLvUp"],"53":["极星火炬","https://static.atlasacademy.io/CN/Items/53.png","skillLvUp"],"55":["星冠结晶〔剑士〕","https://static.atlasacademy.io/CN/Items/55.png","skillLvUp"],"56":["星冠结晶〔弓兵〕","https://static.atlasacademy.io/CN/Items/56.png","skillLvUp"],"57":["星冠结晶〔枪兵〕","https://static.atlasacademy.io/CN/Items/57.png","skillLvUp"],"58":["星冠结晶〔骑兵〕","https://static.atlasacademy.io/CN/Items/58.png","skillLvUp"],"59":["星冠结晶〔魔术师〕","https://static.atlasacademy.io/CN/Items/59.png","skillLvUp"],"60":["星冠结晶〔暗匿者〕","https://static.atlasacademy.io/CN/Items/60.png","skillLvUp"],"61":["星冠结晶〔狂战士〕","https://static.atlasacademy.io/CN/Items/61.png","skillLvUp"],"62":["星冠结晶〔额外职阶Ⅰ〕","https://static.atlasacademy.io/CN/Items/62.png","skillLvUp"],"63":["星冠结晶〔额外职阶Ⅱ〕","https://static.atlasacademy.io/CN/Items/63.png","skillLvUp"],"70":["回溯罗盘","https://static.atlasacademy.io/CN/Items/70.png","skillLvUp"],"71":["回归沙漏〔剑士〕","https://static.atlasacademy.io/CN/Items/71.png","classBoardResetItem"],"72":["回归沙漏〔弓兵〕","https://static.atlasacademy.io/CN/Items/72.png","classBoardResetItem"],"73":["回归沙漏〔枪兵〕","https://static.atlasacademy.io/CN/Items/73.png","classBoardResetItem"],"74":["回归沙漏〔骑兵〕","https://static.atlasacademy.io/CN/Items/74.png","classBoardResetItem"],"75":["回归沙漏〔魔术师〕","https://static.atlasacademy.io/CN/Items/75.png","classBoardResetItem"],"100":["黄金果实","https://static.atlasacademy.io/CN/Items/100.png","apRecover"],"101":["白银果实","https://static.atlasacademy.io/CN/Items/101.png","apRecover"],"102":["赤铜果实","https://static.atlasacademy.io/CN/Items/102.png","apAdd"],"103":["青铜树苗","https://static.atlasacademy.io/CN/Items/103.png","tradeAp"],"104":["青铜果实","https://static.atlasacademy.io/CN/Items/104.png","apAdd"],"1000":["迦勒底梦火","https://static.atlasacademy.io/CN/Items/1000.png","skillLvUp"],"2000":["兽之足迹","https://static.atlasacademy.io/CN/Items/2000.png","commandCardPrmUp"],"2101":["兽之足迹〔剑士〕","https://static.atlasacademy.io/CN/Items/2101.png","commandCardPrmUp"],"2102":["兽之足迹〔弓兵〕","https://static.atlasacademy.io/CN/Items/2102.png","commandCardPrmUp"],"2103":["兽之足迹〔枪兵〕","https://static.atlasacademy.io/CN/Items/2103.png","commandCardPrmUp"],"2104":["兽之足迹〔骑兵〕","https://static.atlasacademy.io/CN/Items/2104.png","commandCardPrmUp"],"2105":["兽之足迹〔魔术师〕","https://static.atlasacademy.io/CN/Items/2105.png","commandCardPrmUp"],"2106":["兽之足迹〔暗匿者〕","https://static.atlasacademy.io/CN/Items/2106.png","commandCardPrmUp"],"2107":["兽之足迹〔狂战士〕","https://static.atlasacademy.io/CN/Items/2107.png","commandCardPrmUp"],"2108":["兽之足迹〔额外职阶Ⅰ〕","https://static.atlasacademy.io/CN/Items/2108.png","commandCardPrmUp"],"2109":["兽之足迹〔额外职阶Ⅱ〕","https://static.atlasacademy.io/CN/Items/2109.png","commandCardPrmUp"],"4001":["呼符","https://static.atlasacademy.io/CN/Items/4001.png","gachaTicket"],"5000":["迅纹章开启器","https://static.atlasacademy.io/CN/Items/5000.png","skillLvUp"],"5001":["技纹章开启器","https://static.atlasacademy.io/CN/Items/5001.png","skillLvUp"],"5002":["力纹章开启器","https://static.atlasacademy.io/CN/Items/5002.png","skillLvUp"],"5003":["纹章移除器","https://static.atlasacademy.io/CN/Items/5003.png","skillLvUp"],"6001":["剑之辉石","https://static.atlasacademy.io/CN/Items/6001.png","skillLvUp"],"6002":["弓之辉石","https://static.atlasacademy.io/CN/Items/6002.png","skillLvUp"],"6003":["枪之辉石","https://static.atlasacademy.io/CN/Items/6003.png","skillLvUp"],"6004":["骑之辉石","https://static.atlasacademy.io/CN/Items/6004.png","skillLvUp"],"6005":["术之辉石","https://static.atlasacademy.io/CN/Items/6005.png","skillLvUp"],"6006":["暗之辉石","https://static.atlasacademy.io/CN/Items/6006.png","skillLvUp"],"6007":["狂之辉石","https://static.atlasacademy.io/CN/Items/6007.png","skillLvUp"],"6101":["剑之魔石","https://static.atlasacademy.io/CN/Items/6101.png","skillLvUp"],"6102":["弓之魔石","https://static.atlasacademy.io/CN/Items/6102.png","skillLvUp"],"6103":["枪之魔石","https://static.atlasacademy.io/CN/Items/6103.png","skillLvUp"],"6104":["骑之魔石","https://static.atlasacademy.io/CN/Items/6104.png","skillLvUp"],"6105":["术之魔石","https://static.atlasacademy.io/CN/Items/6105.png","skillLvUp"],"6106":["暗之魔石","https://static.atlasacademy.io/CN/Items/6106.png","skillLvUp"],"6107":["狂之魔石","https://static.atlasacademy.io/CN/Items/6107.png","skillLvUp"],"6201":["剑之秘石","https://static.atlasacademy.io/CN/Items/6201.png","skillLvUp"],"6202":["弓之秘石","https://static.atlasacademy.io/CN/Items/6202.png","skillLvUp"],"6203":["枪之秘石","https://static.atlasacademy.io/CN/Items/6203.png","skillLvUp"],"6204":["骑之秘石","https://static.atlasacademy.io/CN/Items/6204.png","skillLvUp"],"6205":["术之秘石","https://static.atlasacademy.io/CN/Items/6205.png","skillLvUp"],"6206":["暗之秘石","https://static.atlasacademy.io/CN/Items/6206.png","skillLvUp"],"6207":["狂之秘石","https://static.atlasacademy.io/CN/Items/6207.png","skillLvUp"],"6501":["凤凰羽毛","https://static.atlasacademy.io/CN/Items/6501.png","skillLvUp"],"6502":["世界树之种","https://static.atlasacademy.io/CN/Items/6502.png","skillLvUp"],"6503":["英雄之证","https://static.atlasacademy.io/CN/Items/6503.png","skillLvUp"],"6505":["虚影之尘","https://static.atlasacademy.io/CN/Items/6505.png","skillLvUp"],"6506":["龙之逆鳞","https://static.atlasacademy.io/CN/Items/6506.png","skillLvUp"],"6507":["混沌之爪","https://static.atlasacademy.io/CN/Items/6507.png","skillLvUp"],"6508":["鬼魂提灯","https://static.atlasacademy.io/CN/Items/6508.png","skillLvUp"],"6509":["蛇之宝玉","https://static.atlasacademy.io/CN/Items/6509.png","skillLvUp"],"6510":["无间齿轮","https://static.atlasacademy.io/CN/Items/6510.png","skillLvUp"],"6511":["禁断书页","https://static.atlasacademy.io/CN/Items/6511.png","skillLvUp"],"6512":["龙之牙","https://static.atlasacademy.io/CN/Items/6512.png","skillLvUp"],"6513":["陨蹄铁","https://static.atlasacademy.io/CN/Items/6513.png","skillLvUp"],"6514":["人工生命体幼体","https://static.atlasacademy.io/CN/Items/6514.png","skillLvUp"],"6515":["八连双晶","https://static.atlasacademy.io/CN/Items/6515.png","skillLvUp"],"6516":["祸骨","https://static.atlasacademy.io/CN/Items/6516.png","skillLvUp"],"6517":["蛮神心脏","https://static.atlasacademy.io/CN/Items/6517.png","skillLvUp"],"6518":["精灵根","https://static.atlasacademy.io/CN/Items/6518.png","skillLvUp"],"6519":["战马的幼角","https://static.atlasacademy.io/CN/Items/6519.png","skillLvUp"],"6520":["血之泪石","https://static.atlasacademy.io/CN/Items/6520.png","skillLvUp"],"6521":["黑兽脂","https://static.atlasacademy.io/CN/Items/6521.png","skillLvUp"],"6522":["愚者之锁","https://static.atlasacademy.io/CN/Items/6522.png","skillLvUp"],"6523":["封魔之灯","https://static.atlasacademy.io/CN/Items/6523.png","skillLvUp"],"6524":["大骑士勋章","https://static.atlasacademy.io/CN/Items/6524.png","skillLvUp"],"6525":["智慧之圣甲虫像","https://static.atlasacademy.io/CN/Items/6525.png","skillLvUp"],"6526":["追忆的贝壳","https://static.atlasacademy.io/CN/Items/6526.png","skillLvUp"],"6527":["万死的毒针","https://static.atlasacademy.io/CN/Items/6527.png","skillLvUp"],"6528":["起源的胎毛","https://static.atlasacademy.io/CN/Items/6528.png","skillLvUp"],"6529":["咒兽胆石","https://static.atlasacademy.io/CN/Items/6529.png","skillLvUp"],"6530":["魔术髓液","https://static.atlasacademy.io/CN/Items/6530.png","skillLvUp"],"6531":["奇奇神酒","https://static.atlasacademy.io/CN/Items/6531.png","skillLvUp"],"6532":["枯淡勾玉","https://static.atlasacademy.io/CN/Items/6532.png","skillLvUp"],"6533":["宵泣之铁桩","https://static.atlasacademy.io/CN/Items/6533.png","skillLvUp"],"6534":["振荡火药","https://static.atlasacademy.io/CN/Items/6534.png","skillLvUp"],"6535":["永远结冰","https://static.atlasacademy.io/CN/Items/6535.png","skillLvUp"],"6536":["极光之钢","https://static.atlasacademy.io/CN/Items/6536.png","skillLvUp"],"6537":["巨人的戒指","https://static.atlasacademy.io/CN/Items/6537.png","skillLvUp"],"6538":["闲古铃","https://static.atlasacademy.io/CN/Items/6538.png","skillLvUp"],"6539":["晓光炉心","https://static.atlasacademy.io/CN/Items/6539.png","skillLvUp"],"6540":["九十九镜","https://static.atlasacademy.io/CN/Items/6540.png","skillLvUp"],"6541":["祸罪之箭头","https://static.atlasacademy.io/CN/Items/6541.png","skillLvUp"],"6542":["真理之卵","https://static.atlasacademy.io/CN/Items/6542.png","skillLvUp"],"6543":["光银之冠","https://static.atlasacademy.io/CN/Items/6543.png","skillLvUp"],"6544":["煌星碎片","https://static.atlasacademy.io/CN/Items/6544.png","skillLvUp"],"6545":["神脉灵子","https://static.atlasacademy.io/CN/Items/6545.png","skillLvUp"],"6546":["悠久果实","https://static.atlasacademy.io/CN/Items/6546.png","skillLvUp"],"6547":["虹之线球","https://static.atlasacademy.io/CN/Items/6547.png","skillLvUp"],"6548":["鬼炎鬼灯","https://static.atlasacademy.io/CN/Items/6548.png","skillLvUp"],"6549":["赦免的小钟","https://static.atlasacademy.io/CN/Items/6549.png","skillLvUp"],"6550":["梦幻的鳞粉","https://static.atlasacademy.io/CN/Items/6550.png","skillLvUp"],"6551":["黄昏的仪式剑","https://static.atlasacademy.io/CN/Items/6551.png","skillLvUp"],"6552":["不忘之灰","https://static.atlasacademy.io/CN/Items/6552.png","skillLvUp"],"6553":["太阳皮","https://static.atlasacademy.io/CN/Items/6553.png","skillLvUp"],"6554":["黑曜锐刃","https://static.atlasacademy.io/CN/Items/6554.png","skillLvUp"],"6555":["疯狂的残渣","https://static.atlasacademy.io/CN/Items/6555.png","skillLvUp"],"6556":["以太收光体","https://static.atlasacademy.io/CN/Items/6556.png","skillLvUp"],"6557":["终之花","https://static.atlasacademy.io/CN/Items/6557.png","skillLvUp"],"6558":["黄金釜","https://static.atlasacademy.io/CN/Items/6558.png","skillLvUp"],"6559":["宇宙立方形","https://static.atlasacademy.io/CN/Items/6559.png","skillLvUp"],"6560":["月光核","https://static.atlasacademy.io/CN/Items/6560.png","skillLvUp"],"6561":["神彩透镜","https://static.atlasacademy.io/CN/Items/6561.png","skillLvUp"],"6562":["天命圣水","https://static.atlasacademy.io/CN/Items/6562.png","skillLvUp"],"6563":["遗灵盒","https://static.atlasacademy.io/CN/Items/6563.png","skillLvUp"],"6999":["传承结晶","https://static.atlasacademy.io/CN/Items/6999.png","skillLvUp"],"7998":["圣杯之滴","https://static.atlasacademy.io/CN/Items/7998.png","tdLvUp"],"7999":["圣杯","https://static.atlasacademy.io/CN/Items/7999.png","tdLvUp"],"94137703":["纯净棱镜兑换库存重置券","https://static.atlasacademy.io/CN/Items/94137703.png","purePriShopReset"]};
+const CC_DICT = {"8400010":["纹章：人类",1,"https://static.atlasacademy.io/CN/CommandCodes/c_8400010.png"],"8400020":["纹章：野兽",1,"https://static.atlasacademy.io/CN/CommandCodes/c_8400020.png"],"8400030":["纹章：死尸",1,"https://static.atlasacademy.io/CN/CommandCodes/c_8400030.png"],"8400040":["纹章：邪恶",1,"https://static.atlasacademy.io/CN/CommandCodes/c_8400040.png"],"8400050":["纹章：光轮",1,"https://static.atlasacademy.io/CN/CommandCodes/c_8400050.png"],"8400060":["纹章：祝福",2,"https://static.atlasacademy.io/CN/CommandCodes/c_8400060.png"],"8400070":["纹章：闪耀",2,"https://static.atlasacademy.io/CN/CommandCodes/c_8400070.png"],"8400080":["纹章：爆裂",2,"https://static.atlasacademy.io/CN/CommandCodes/c_8400080.png"],"8400090":["纹章：集中",2,"https://static.atlasacademy.io/CN/CommandCodes/c_8400090.png"],"8400100":["纹章：治愈",2,"https://static.atlasacademy.io/CN/CommandCodes/c_8400100.png"],"8400110":["幸运之兽",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400110.png"],"8400120":["第一位从者",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400120.png"],"8400130":["胜利的兵装",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400130.png"],"8400140":["人理的纹章",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400140.png"],"8400150":["赤色宝石小姐的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400150.png"],"8400160":["缝神之锁",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400160.png"],"8400170":["天之楔",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400170.png"],"8400180":["白色器物的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400180.png"],"8400190":["屠龙之剑",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400190.png"],"8400200":["黄昏的魔龙",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400200.png"],"8400210":["爱之猎人",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400210.png"],"8400220":["黑色信徒的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400220.png"],"8400230":["起始与终结之剑",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400230.png"],"8400240":["圣夜的极光",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400240.png"],"8400250":["森域魔兽",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400250.png"],"8400260":["八叶之镜",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400260.png"],"8400270":["贤妻良狐",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400270.png"],"8400280":["淡红色虚像的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400280.png"],"8400290":["咕咕报",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400290.png"],"8400300":["断星的邪圣剑",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400300.png"],"8400310":["白蔷薇的新娘",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400310.png"],"8400320":["BB老虎机",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400320.png"],"8400330":["失落之棺",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400330.png"],"8400340":["微黑妄执的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400340.png"],"8400350":["爱与行动与智慧之枪",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400350.png"],"8400360":["慈眉善目的尼僧",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400360.png"],"8400370":["赤心臣下的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400370.png"],"8400380":["无形之匣",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400380.png"],"8400390":["达·芬奇亲",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400390.png"],"8400400":["尚青幻想的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400400.png"],"8400410":["窄身锻造的名刀",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400410.png"],"8400420":["尾张的大笨蛋",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400420.png"],"8400430":["石鸟的纹章",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400430.png"],"8400440":["浮世蛸",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400440.png"],"8400450":["画狂的大笔",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400450.png"],"8400460":["花之魔术师",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400460.png"],"8400470":["您忠实的羊",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400470.png"],"8400480":["开辟之理",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400480.png"],"8400490":["天之锁",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400490.png"],"8400500":["赫须绅士的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400500.png"],"8400510":["宇宙天秤",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400510.png"],"8400520":["天之女主人",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400520.png"],"8400530":["天使之床",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400530.png"],"8400540":["不存之幻马",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400540.png"],"8400550":["奥尔良的少女",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400550.png"],"8400560":["运财者",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400560.png"],"8400570":["姬路蝙蝠",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400570.png"],"8400580":["魔神油灯",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400580.png"],"8400590":["藤香御局",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400590.png"],"8400600":["大魔女的麦粥",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400600.png"],"8400610":["淡青尸者的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400610.png"],"8400620":["星之海的航海证",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400620.png"],"8400630":["法兰西万岁",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400630.png"],"8400640":["二天道乐之刀",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400640.png"],"8400650":["巨人地窖的纹章",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400650.png"],"8400660":["真红仙女的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400660.png"],"8400670":["罗龙面具",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400670.png"],"8400680":["皇家兔女郎",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400680.png"],"8400690":["迷你小库",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400690.png"],"8400700":["远征两万里的鹦鹉螺",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400700.png"],"8400710":["大家的少女达·芬奇亲",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400710.png"],"8400720":["迷你信",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400720.png"],"8400730":["魔王铳",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400730.png"],"8400740":["魔小姐",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400740.png"],"8400750":["利维坦",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400750.png"],"8400760":["烦恼必灭之杵",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400760.png"],"8400770":["天帝的贵妃",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400770.png"],"8400780":["不识爱的悲哀之龙",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400780.png"],"8400790":["龙之圣女之杖",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400790.png"],"8400800":["天授的英雄",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400800.png"],"8400810":["背负祖母的存在",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400810.png"],"8400820":["迷你牛若",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400820.png"],"8400830":["天狗的羽团扇",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400830.png"],"8400840":["鞍马的天才",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400840.png"],"8400850":["藤紫色魔女的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400850.png"],"8400860":["恋人们的圣骸布",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400860.png"],"8400870":["恋爱的月之女神",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400870.png"],"8400880":["优雅典雅的怪盗帽",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400880.png"],"8400890":["偶像☆帽子",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400890.png"],"8400900":["陨铁之鞴",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400900.png"],"8400910":["对剑士用决战兵器",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400910.png"],"8400920":["妖兽的符咒",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400920.png"],"8400930":["迷你Border",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8400930.png"],"8400940":["千代纸大队长",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8400940.png"],"8400950":["迷之假面",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400950.png"],"8400990":["配对的小熊",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8400990.png"],"8401000":["幻象的铁处女",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401000.png"],"8401010":["银钥的巫女",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401010.png"],"8401020":["信选组",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401020.png"],"8401030":["温柔的愿望",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401030.png"],"8401040":["鬼之副长",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401040.png"],"8401050":["阎魔亭的学徒们",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401050.png"],"8401060":["万疵必应修补",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401060.png"],"8401070":["雀之旅馆的老板娘",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401070.png"],"8401080":["美洲豹战士",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401080.png"],"8401090":["搭档戒指〔GOLD〕",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401090.png"],"8401100":["逆转因果的魔枪",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401100.png"],"8401110":["冥界之花",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401110.png"],"8401120":["搭档戒指〔SILVER〕",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401120.png"],"8401130":["上校型自动人偶",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401130.png"],"8401140":["终焉的大木马",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401140.png"],"8401150":["门洛帕克的魔术师",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401150.png"],"8401160":["小贪",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401160.png"],"8401170":["雨与星之童话",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401170.png"],"8401180":["空中庭园的女帝",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401180.png"],"8401190":["蓝色巨牛",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401190.png"],"8401200":["愉快的伙伴们",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401200.png"],"8401210":["破坏之星",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401210.png"],"8401220":["卡瓦斯Ⅱ世",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401220.png"],"8401230":["日轮的画笔",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401230.png"],"8401240":["流离失所的爱之刃",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401240.png"],"8401250":["晚安，维",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401250.png"],"8401260":["标剑仗",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401260.png"],"8401270":["雪原的婴儿",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401270.png"],"8401280":["猫咪·猫咪莱特",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401280.png"],"8401290":["茶信",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401290.png"],"8401300":["久远之镜",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401300.png"],"8401310":["日轮的宠姬",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401310.png"],"8401320":["四不相君",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401320.png"],"8401330":["青龙九节棍",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401330.png"],"8401340":["深渊神殿骑士",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401340.png"],"8401350":["高跟鞋公主",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401350.png"],"8401360":["龙爪如湖光",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401360.png"],"8401370":["正义女士",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401370.png"],"8401380":["革新者之耳",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401380.png"],"8401390":["神圣纸袋",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401390.png"],"8401400":["浅眠炸弹",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401400.png"],"8401410":["无偿之爱的传道者",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401410.png"],"8401420":["电磁三味线",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401420.png"],"8401430":["碧色灵子的令印",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401430.png"],"8401440":["全知的泥板",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401440.png"],"8401450":["浪漫之枪",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401450.png"],"8401460":["雪之婴儿的战友",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401460.png"],"8401470":["雕刻理想的王之凿",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401470.png"],"8401480":["人造女忍",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401480.png"],"8401490":["支配者之帽",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401490.png"],"8401500":["打垮神之鞭",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401500.png"],"8401510":["君临尽头的大王",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401510.png"],"8401520":["虚数罗盘",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401520.png"],"8401530":["圣女姐姐的从者",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401530.png"],"8401540":["普利多温",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401540.png"],"8401550":["太阳之少女狼",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401550.png"],"8401560":["车手信",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401560.png"],"8401570":["放生月毛",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401570.png"],"8401580":["无敌的小一",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401580.png"],"8401590":["承担圣夜的驯鹿帽",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401590.png"],"8401600":["金色三叉戟",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401600.png"],"8401610":["鹤誓相闻歌",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401610.png"],"8401620":["胶囊剑士龙",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401620.png"],"8401630":["困境之伴",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401630.png"],"8401640":["红玉之书",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401640.png"],"8401650":["涉越苍穹的天元之花",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401650.png"],"8401660":["搬运雷霆的天马",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401660.png"],"8401670":["圣玛利亚舵轮",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401670.png"],"8401680":["沙海的海市蜃楼",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401680.png"],"8401690":["彰显王威的辉剑",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401690.png"],"8401700":["幸运的青鸟",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401700.png"],"8401710":["对魔术装甲火箭筒",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401710.png"],"8401720":["机关妖术师",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401720.png"],"8401730":["智能机先生",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401730.png"],"8401740":["散发着妖气的大骨刀",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401740.png"],"8401750":["阿尔斯特的猛犬",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401750.png"],"8401760":["虞大人人偶",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401760.png"],"8401770":["ＫＭＲ３０００－ＭＨ",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401770.png"],"8401780":["Funny Vamp",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401780.png"],"8401790":["冥主的枪槛",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401790.png"],"8401800":["千鸟装饰的和伞",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401800.png"],"8401810":["救子英雄之弩",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401810.png"],"8401820":["武成王",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401820.png"],"8401830":["妖精王之冠",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401830.png"],"8401840":["女帝头盔",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401840.png"],"8401850":["破坏与创造的十字镐",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401850.png"],"8401860":["伊西斯般的第一女士",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401860.png"],"8401870":["勤劳的小人们",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401870.png"],"8401880":["星辰拐杖糖",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401880.png"],"8401890":["鼠净土的居民们",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401890.png"],"8401900":["伊吹山的神子",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401900.png"],"8401910":["蛇夫的面具",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401910.png"],"8401920":["屠戮不死之刃",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401920.png"],"8401930":["障碍之蛇龙",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401930.png"],"8401940":["红色唐伞",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401940.png"],"8401950":["雀纹的藤箱",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401950.png"],"8401960":["闪耀平安女子",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8401960.png"],"8401970":["天使之剑",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401970.png"],"8401980":["红色皮夹克",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8401980.png"],"8401990":["征服王的战车",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8401990.png"],"8402000":["书库之王",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8402000.png"],"8402010":["蛇王的灵药",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8402010.png"],"8402020":["讨魔之刃",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8402020.png"],"8402030":["风神之子",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8402030.png"],"8402040":["迦勒底的盾与剑",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8402040.png"],"8402050":["总统式纪念徽章",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8402050.png"],"8402060":["极北女王之杖",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8402060.png"],"8402070":["喷射彩虹的少女",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8402070.png"],"8402080":["炸弹信",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8402080.png"],"8402090":["战鬼之证",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8402090.png"],"8402100":["冲田小姐大胜利！",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8402100.png"],"8402110":["告死之剑",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8402110.png"],"8402120":["鲜血魔女系偶像",5,"https://static.atlasacademy.io/CN/CommandCodes/c_8402120.png"],"8402130":["火箭拳",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8402130.png"],"8402140":["火箭拳（Ⅱ号机）",4,"https://static.atlasacademy.io/CN/CommandCodes/c_8402140.png"],"8402150":["万圣节帽",3,"https://static.atlasacademy.io/CN/CommandCodes/c_8402150.png"]};
+const CARD_DICT = {};
+let SNAPSHOT = {"master":{"name":"Demo Master","uid":"000000000","lv":150,"exp":0,"qp":500000000,"freeStone":300,"chargeStone":0,"stone":300,"mana":5000,"rarePri":10,"friendPoint":200000,"actMax":142,"totalLogin":365,"seqLogin":30,"appVer":"Demo","capturedAt":"2026-12-25T12:00:00","host":"demo.chaldea.local","regTime":0,"svtKeep":500,"equipCount":0,"ccCount":0,"questCleared":0},"servants":[{"id":"100100","uid":"1","lv":90,"np":1,"s1":10,"s2":10,"s3":10,"fHp":10000,"fAtk":10000,"exc":0,"atk":0,"hp":0,"bond":0,"bondExp":0,"bondExc":0,"coins":0,"appends":[0,0,0,0,0],"paws":[0,0,0,0,0],"pawSum":0,"codes":[0,0,0,0,0],"codeCount":0,"isGrand":0,"storage":0,"createdAt":0},{"id":"504500","uid":"2","lv":90,"np":1,"s1":10,"s2":10,"s3":10,"fHp":10000,"fAtk":10000,"exc":0,"atk":0,"hp":0,"bond":0,"bondExp":0,"bondExc":0,"coins":0,"appends":[0,0,0,0,0],"paws":[0,0,0,0,0],"pawSum":0,"codes":[0,0,0,0,0],"codeCount":0,"isGrand":0,"storage":0,"createdAt":0},{"id":"800100","uid":"3","lv":80,"np":3,"s1":10,"s2":10,"s3":10,"fHp":10000,"fAtk":10000,"exc":0,"atk":0,"hp":0,"bond":0,"bondExp":0,"bondExc":0,"coins":0,"appends":[0,0,0,0,0],"paws":[0,0,0,0,0],"pawSum":0,"codes":[0,0,0,0,0],"codeCount":0,"isGrand":0,"storage":0,"createdAt":0}],"grands":[],"classBoards":[],"items":[{"id":"100","num":50},{"id":"101","num":30},{"id":"4001","num":10},{"id":"7999","num":5}]};
+
+const APPEND_SHORT = ['追1·追击', '追2·装填', '追3·适性', '追4·特击', '追5·减CD'];
+const CARD_META = {
+  '3': { cls: 'quick', label: 'QUICK' },
+  '1': { cls: 'arts', label: 'ARTS' },
+  '2': { cls: 'buster', label: 'BUSTER' },
+};
+let cmdCardFilterMode = 'all';
+
+const CLASS_CN = {
+  saber: '剑士', archer: '弓兵', lancer: '枪兵', rider: '骑兵',
+  caster: '魔术师', assassin: '暗匿者', berserker: '狂战士',
+  shielder: '盾兵', ruler: '裁定者', alterEgo: '他人格',
+  avenger: '复仇者', moonCancer: '月之癌', foreigner: '降临者',
+  pretender: '伪装者', beast: '兽', beastEresh: '兽(艾蕾)', unBeastOlgaMarie: 'U-兽'
+};
+
+const BASE_BOARDS = [
+  { id: 1, name: '剑士', signMax: 62, lockMax: 10, crystalId: '55' },
+  { id: 2, name: '弓兵', signMax: 62, lockMax: 10, crystalId: '56' },
+  { id: 3, name: '枪兵', signMax: 62, lockMax: 10, crystalId: '57' },
+  { id: 4, name: '骑兵', signMax: 62, lockMax: 10, crystalId: '58' },
+  { id: 5, name: '魔术师', signMax: 62, lockMax: 10, crystalId: '59' },
+  { id: 6, name: '暗匿者', signMax: 62, lockMax: 10, crystalId: '60' },
+  { id: 7, name: '狂战士', signMax: 62, lockMax: 10, crystalId: '61' },
+  { id: 8, name: '额外职阶Ⅰ', signMax: 62, lockMax: 10, crystalId: '62' },
+  { id: 9, name: '额外职阶Ⅱ', signMax: 62, lockMax: 10, crystalId: '63' },
+];
+
+const GRAND_SLOTS = {
+  10001: '冠位剑士', 10002: '冠位弓兵', 10003: '冠位枪兵',
+  10004: '冠位骑兵', 10005: '冠位魔术师', 10006: '冠位暗匿者',
+  10007: '冠位狂战士', 10008: '冠位额外Ⅰ', 10009: '冠位额外Ⅱ'
+};
+
+const STORAGE_KEY_GRAILS = 'chaldea_grail_queue_v1';
+const STORAGE_KEY_BONDS = 'chaldea_bond_checks_v1';
+
+let grailQueue = (() => {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY_GRAILS) || '[]'); } catch { return []; }
+})();
+let bondCheckedSet = new Set((() => {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY_BONDS) || '[]'); } catch { return []; }
+})());
+let bondQueueMode = 'high';
+
+function savePlans() {
+  try {
+    localStorage.setItem(STORAGE_KEY_GRAILS, JSON.stringify(grailQueue));
+    localStorage.setItem(STORAGE_KEY_BONDS, JSON.stringify([...bondCheckedSet]));
+  } catch {}
+}
+
+function calcStockPulls(useBonus = true) {
+  const sq = SNAPSHOT.master.stone || 0;
+  const tk = getItemNum(4001);
+  if (!useBonus) return Math.floor(sq / 3) + tk;
+  return Math.floor(sq / 30) * 11 + Math.floor((sq % 30) / 3) + Math.floor(tk / 10) * 11 + (tk % 10);
+}
+
+function sqToPulls(sq, useBonus = true) {
+  return useBonus ? Math.floor(sq / 30) * 11 + Math.floor((sq % 30) / 3) : Math.floor(sq / 3);
+}
+
+// Exact FGO 330-pity DP distribution for k = 1..6 copies (0.8% single UP SSR)
+function calcFgoProbDist(n, repeatPity = true, p = 0.008) {
+  const N = Math.max(0, Math.min(2000, Math.floor(n)));
+  const PITY = 330;
+  const q = 1 - p;
+  // g[t] = prob first copy occurs on exact roll t (1..330)
+  const g = new Float64Array(PITY + 1);
+  let surv = 1;
+  for (let t = 1; t < PITY; t++) {
+    g[t] = surv * p;
+    surv *= q;
+  }
+  g[PITY] = surv;
+
+  // F[k][m] = P(copies >= k in m rolls)
+  const F = [new Float64Array(N + 1).fill(1)];
+  const F1 = new Float64Array(N + 1);
+  let s = 1;
+  for (let m = 0; m <= N; m++) {
+    F1[m] = m >= PITY ? 1 : (1 - s);
+    s *= q;
+  }
+  F.push(F1);
+
+  if (repeatPity) {
+    for (let k = 2; k <= 6; k++) {
+      const prev = F[k - 1];
+      const cur = new Float64Array(N + 1);
+      for (let m = k; m <= N; m++) {
+        let sum = 0;
+        const maxT = Math.min(m, PITY);
+        for (let t = 1; t <= maxT; t++) {
+          sum += g[t] * prev[m - t];
+        }
+        cur[m] = Math.min(1, sum);
+      }
+      F.push(cur);
+    }
+  } else {
+    // Traditional single pity: after 1st copy at roll t, remaining (m-t) rolls are binomial
+    for (let k = 2; k <= 6; k++) {
+      const cur = new Float64Array(N + 1);
+      // Precompute binomial tail B(r, k-1, p) for r = 0..N
+      const binTail = new Float64Array(N + 1);
+      for (let r = k - 1; r <= N; r++) {
+        let probLess = 0, comb = 1;
+        for (let i = 0; i < k - 1; i++) {
+          if (i > 0) comb = comb * (r - i + 1) / i;
+          probLess += comb * Math.pow(p, i) * Math.pow(q, r - i);
+        }
+        binTail[r] = Math.max(0, Math.min(1, 1 - probLess));
+      }
+      for (let m = k; m <= N; m++) {
+        let sum = 0;
+        const maxT = Math.min(m, PITY);
+        for (let t = 1; t <= maxT; t++) sum += g[t] * binTail[m - t];
+        cur[m] = Math.min(1, sum);
+      }
+      F.push(cur);
+    }
+  }
+
+  const atLeast = [1];
+  for (let k = 1; k <= 6; k++) atLeast.push(F[k][N]);
+  // Expected copies (sum of P(X >= k) for k=1..6 + small tail)
+  let expected = 0;
+  for (let k = 1; k <= 6; k++) expected += atLeast[k];
+  const pityHitProb = N >= PITY ? Math.pow(q, PITY - 1) : 0;
+  return { atLeast, expected, pityHitProb };
+}
+
+const fmt = n => Number(n || 0).toLocaleString('zh-CN');
+const getItemNum = id => {
+  const f = SNAPSHOT.items.find(x => x.id === String(id));
+  return f ? f.num : 0;
+};
+const getSvtInfo = id => {
+  const d = SVT_DICT[String(id)];
+  return d ? { name: d[0], rarity: d[1], cls: d[2], face: d[3], colNo: d[4] } : { name: '未知#' + id, rarity: 0, cls: 'unknown', face: '', colNo: 0 };
+};
+
+// Tab Switching with URL Hash Persistence
+function switchTab(tabId, updateHash = true) {
+  const valid = document.getElementById('tab-' + tabId);
+  if (!valid) return;
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabId));
+  if (updateHash) history.replaceState(null, '', '#' + tabId);
+}
+document.querySelectorAll('.nav-tab').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+const initHash = location.hash.replace('#', '');
+if (initHash && document.getElementById('tab-' + initHash)) switchTab(initHash, false);
+
+function updateTabBadges() {
+  const svts = SNAPSHOT.servants || [];
+  const tbS = document.getElementById('tbServants');
+  const tbE = document.getElementById('tbEnh');
+  const tbB = document.getElementById('tbBoards');
+  if (tbS) tbS.textContent = svts.length;
+  if (tbE) tbE.textContent = svts.filter(s => (s.appends||[]).some(v => v > 0) || s.pawSum > 0 || s.codeCount > 0).length;
+  if (tbB) tbB.textContent = (SNAPSHOT.classBoards || []).length + '/18';
+}
+
+// Quick chips in Servants tab
+let activeQuickFilter = 'all';
+document.querySelectorAll('#svtQuickChips .chip').forEach(ch => {
+  ch.addEventListener('click', () => {
+    document.querySelectorAll('#svtQuickChips .chip').forEach(c => c.classList.remove('active'));
+    ch.classList.add('active');
+    activeQuickFilter = ch.dataset.q;
+    renderServantGrid();
+  });
+});
+['svtSearch', 'svtRarity', 'svtClass', 'svtSort'].forEach(id => {
+  document.getElementById(id).addEventListener('input', renderServantGrid);
+  document.getElementById(id).addEventListener('change', renderServantGrid);
+});
+document.querySelectorAll('#svtDensityGroup .chip').forEach(ch => {
+  ch.addEventListener('click', () => {
+    document.querySelectorAll('#svtDensityGroup .chip').forEach(c => c.classList.remove('active'));
+    ch.classList.add('active');
+    const grid = document.getElementById('svtGrid');
+    if (grid) grid.classList.toggle('compact', ch.dataset.density === 'compact');
+  });
+});
+let activeMatFilter = 'all';
+document.querySelectorAll('#matFilterChips .chip').forEach(ch => {
+  ch.addEventListener('click', () => {
+    document.querySelectorAll('#matFilterChips .chip').forEach(c => c.classList.remove('active'));
+    ch.classList.add('active');
+    activeMatFilter = ch.dataset.mf;
+    renderMaterials();
+  });
+});
+['matSearch', 'matSort', 'matSafeLine'].forEach(id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('input', renderMaterials);
+  el.addEventListener('change', renderMaterials);
+});
+
+function renderAll() {
+  updateTabBadges();
+  renderHeader();
+  renderOverview();
+  populateClassSelect();
+  renderServantGrid();
+  renderEnhancement();
+  renderClassBoards();
+  renderMaterials();
+  populateGrailSelect();
+  syncCurrentPulls();
+  renderProbAnalyzer();
+  renderGrailPlanner();
+  renderGrailQueue();
+  render310AndCsAction();
+  renderBondMining();
+}
+
+function renderHeader() {
+  const m = SNAPSHOT.master;
+  document.getElementById('mName').textContent = m.name;
+  document.getElementById('mLv').textContent = 'Lv.' + m.lv;
+  const regDate = m.regTime ? new Date(m.regTime * 1000).toLocaleDateString('zh-CN') : '—';
+  document.getElementById('mMeta').innerHTML = `
+    <span>UID <b>${m.uid}</b></span>
+    <span>累计登录 <b>${fmt(m.totalLogin)} 天</b> (连续 ${m.seqLogin} 天)</span>
+    <span>入坑日 <b>${regDate}</b></span>
+    <span>客户端 <b>v${m.appVer || '—'}</b></span>
+    <span>快照时间 <b>${m.capturedAt || '实时导入'}</b></span>
+  `;
+
+  const tickets = getItemNum(4001);
+  const rawPulls = calcStockPulls(false);
+  const effPulls = calcStockPulls(true);
+  const pities = (effPulls / 330).toFixed(2);
+  const qpMaxed = m.qp >= 9999999999;
+  const grails = getItemNum(7999);
+  const lores = getItemNum(6999);
+  const goldApples = getItemNum(100);
+  const purePri = getItemNum(46);
+  const leaves = getItemNum(48);
+
+  document.getElementById('telemetryGrid').innerHTML = `
+    <div class="tele-card gold">
+      <div class="tele-label"><span>圣晶石 + 呼符</span><span class="pill-tag pill-gold">${pities} 井</span></div>
+      <div class="tele-val">${fmt(m.stone)} <span style="font-size:13px;color:var(--text-sub)">+${tickets}符</span></div>
+      <div class="tele-sub">11连折算 ${fmt(effPulls)} 抽 (单抽 ${fmt(rawPulls)} · 免费 ${fmt(m.freeStone)})</div>
+    </div>
+    <div class="tele-card ${qpMaxed ? 'warn' : ''}">
+      <div class="tele-label"><span>QP 量子</span>${qpMaxed ? '<span class="pill-tag pill-red">满溢警告</span>' : ''}</div>
+      <div class="tele-val">${(m.qp / 1e8).toFixed(2)} 亿</div>
+      <div class="tele-sub">${qpMaxed ? '已达 99.99 亿上限，请尽快消耗' : fmt(m.qp)}</div>
+    </div>
+    <div class="tele-card gold">
+      <div class="tele-label"><span>圣杯 / 传承结晶</span><span class="pill-tag pill-cyan">充裕</span></div>
+      <div class="tele-val">${grails} <span style="font-size:13px;color:var(--text-sub)">/ ${lores}</span></div>
+      <div class="tele-sub">另含圣杯之滴 ${getItemNum(7998)}</div>
+    </div>
+    <div class="tele-card">
+      <div class="tele-label"><span>黄金果实</span><span class="pill-tag pill-green">无限池充足</span></div>
+      <div class="tele-val">${fmt(goldApples)}</div>
+      <div class="tele-sub">铜苹果 ${getItemNum(102)} · 青铜树苗 ${fmt(getItemNum(103))}</div>
+    </div>
+    <div class="tele-card">
+      <div class="tele-label"><span>魔力 / 稀有 / 纯净棱镜</span></div>
+      <div class="tele-val">${fmt(m.mana)}</div>
+      <div class="tele-sub">金方块 ${m.rarePri} · 纯净棱镜 ${fmt(purePri)}</div>
+    </div>
+    <div class="tele-card">
+      <div class="tele-label"><span>巡灵之叶 / 友情点</span></div>
+      <div class="tele-val">${fmt(leaves)}</div>
+      <div class="tele-sub">友情点 ${(m.friendPoint / 10000).toFixed(1)} 万</div>
+    </div>
+  `;
+}
+
+function renderOverview() {
+  const svts = SNAPSHOT.servants;
+  const m = SNAPSHOT.master;
+  const insights = [];
+
+  // 1. QP Cap check
+  if (m.qp >= 9999999999) {
+    insights.push({
+      level: 'crit', tag: '溢出警告', title: 'QP 已达 99.99 亿上限封顶',
+      body: '当前 QP 处于 <b>9,999,999,999</b> 满额状态，刷本掉落的 QP 将全部浪费。建议优先用于点亮 <b>魔术师/剑士职阶星图</b>、将主力从者升至 <b>Lv.120</b>，或给未 310 的五星补满技能。'
+    });
+  }
+
+  // 2. Class score check (dynamic for any Master)
+  const cbMap = new Map(SNAPSHOT.classBoards.map(b => [b.id, b]));
+  const sand = getItemNum(50);
+  const almostDone = [];
+  const unstarted = [];
+  const inProgress = [];
+  for (const b of BASE_BOARDS) {
+    const u = cbMap.get(b.id) || { sq: 0, lk: 0 };
+    const rem = (b.signMax + b.lockMax) - (u.sq + u.lk);
+    if (u.sq + u.lk === 0) unstarted.push(b.name);
+    else if (rem > 0 && rem <= 3) almostDone.push(`${b.name}(差${rem}格)`);
+    else if (rem > 3) inProgress.push(`${b.name}(${u.sq}/${b.signMax})`);
+  }
+  if (almostDone.length || unstarted.length || inProgress.length) {
+    const parts = [];
+    if (almostDone.length) parts.push(`临门一脚：${almostDone.join('、')}`);
+    if (inProgress.length) parts.push(`推进中：${inProgress.join('、')}`);
+    if (unstarted.length) parts.push(`未开启：${unstarted.join('、')}`);
+    insights.push({
+      level: almostDone.length ? 'warn' : 'info',
+      tag: '星图规划',
+      title: almostDone.length
+        ? `${almostDone.join('、')} 即将圆满${unstarted.length ? '，' + unstarted.length + ' 个星图未开启' : ''}`
+        : `尚有 ${unstarted.length + inProgress.length} 个基础职阶星图未圆满`,
+      body: `${parts.join('；')}。当前星光之砂余量 <b>${fmt(sand)}</b>，建议优先收尾临门一脚的星图并坚持清白纸化地球本补砂。`
+    });
+  }
+
+  // 3. Grails & Lv120
+  const grails = getItemNum(7999);
+  const lv120Count = svts.filter(s => s.lv >= 120).length;
+  const coinReady = svts.filter(s => s.coins >= 300 && s.lv < 120).length;
+  if (grails >= 20 && lv120Count === 0) {
+    insights.push({
+      level: 'info', tag: '圣杯盈余', title: `手握 ${grails} 个圣杯，但尚无 Lv.120 完全体从者`,
+      body: `Box 中目前已有 <b>${coinReady} 位</b> 从者持有 ≥300 硬币（已满足 100→120 级硬币门槛）。结合当前满溢的 QP 与 <b>${grails} 圣杯</b>，可在「战术规划中心」挑选 1~2 位冠位主力冲刺 120 级！`
+    });
+  }
+
+  // 4. Dreamfire check
+  const dreamfire = getItemNum(1000);
+  const bond10Count = svts.filter(s => s.bond === 10).length;
+  if (dreamfire === 0) {
+    insights.push({
+      level: 'warn', tag: '库存告急', title: '迦勒底梦火库存归零，60 位满羁绊从者待解锁',
+      body: `当前梦火为 <b>0</b>，而 Box 中共有 <b>${bond10Count} 位</b> 从者停留在羁绊 10。建议每月稳定用金/绿方块兑换梦火，优先给高频周回拐与冠位打手开 11~15 羁绊挖取 <b>30 石/级</b>。`
+    });
+  }
+
+  // 5. Low materials check
+  const normalMats = SNAPSHOT.items
+    .filter(x => Number(x.id) >= 6500 && Number(x.id) < 6600)
+    .sort((a, b) => a.num - b.num)
+    .slice(0, 4);
+  if (normalMats.length) {
+    const names = normalMats.map(x => `<b>${ITEM_DICT[x.id][0]}(${x.num})</b>`).join('、');
+    insights.push({
+      level: 'warn', tag: '素材预警', title: '部分高消耗金/银素材库存偏低',
+      body: `当前库存最低的素材为：${names}。不过你持有 <b>${fmt(getItemNum(46))} 纯净棱镜</b> 与 <b>${getItemNum(94137703)} 张重置券</b>，紧急拉练度完全无压力。`
+    });
+  }
+
+  // 6. Gacha & Lottery Strength
+  const pulls = Math.floor(m.stone / 3) + getItemNum(4001);
+  insights.push({
+    level: 'good', tag: '战备充沛', title: `抽卡战备 ${fmt(pulls)} 抽 (${(pulls/330).toFixed(2)} 井) · 传承结晶 ${getItemNum(6999)} 个`,
+    body: `距离稳吃 <b>2 井 (660 抽)</b> 仅差 <b>${Math.max(0, 660 - pulls)} 抽</b>；另有 <b>${getItemNum(100)} 金苹果</b> + <b>${fmt(getItemNum(103))} 青铜树苗</b>，无限池爆刷战力拉满。`
+  });
+
+  document.getElementById('insightsGrid').innerHTML = insights.map(ins => `
+    <div class="insight-card ${ins.level}">
+      <div class="insight-head">
+        <span>${ins.title}</span>
+        <span class="pill-tag ${ins.level==='crit'?'pill-red':ins.level==='warn'?'pill-gold':ins.level==='good'?'pill-green':'pill-cyan'}">${ins.tag}</span>
+      </div>
+      <div class="insight-body">${ins.body}</div>
+    </div>
+  `).join('');
+
+  // Grand Servants
+  document.getElementById('grandGrid').innerHTML = SNAPSHOT.grands.map(g => {
+    const info = getSvtInfo(g.id);
+    const svtRec = SNAPSHOT.servants.find(x => x.id === g.id);
+    const is310 = g.s1 === 10 && g.s2 === 10 && g.s3 === 10;
+    const is2000 = g.fAtk >= 2000 && g.fHp >= 2000;
+    const apBadges = svtRec ? svtRec.appends.map((lv, idx) => lv > 0 ? `<span class="mbadge ${lv===10?'gold':''}">追${idx+1}:${lv}</span>` : '').join('') : '';
+    const pawSum = svtRec ? svtRec.pawSum : 0;
+    const codeCnt = svtRec ? svtRec.codeCount : 0;
+    return `
+      <div class="grand-card">
+        <img class="svt-avatar" src="${info.face}" alt="${info.name}" loading="lazy" />
+        <div class="grand-info">
+          <div class="grand-slot">${GRAND_SLOTS[g.graphId] || g.graphId}</div>
+          <div class="grand-name" title="${info.name}">${info.name}</div>
+          <div class="mini-badges">
+            <span class="mbadge gold">Lv.${g.lv}</span>
+            <span class="mbadge">宝${g.np}</span>
+            <span class="mbadge ${is310?'green':''}">${g.s1}/${g.s2}/${g.s3}</span>
+            <span class="mbadge pink">羁绊${g.bond}</span>
+            ${is2000 ? '<span class="mbadge gold">2000芙</span>' : ''}
+            ${apBadges}
+            ${pawSum > 0 ? `<span class="mbadge gold">足迹+${pawSum}</span>` : ''}
+            ${codeCnt > 0 ? `<span class="mbadge">纹章×${codeCnt}</span>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Dex & Class Distribution
+  const totalCN = Object.keys(SVT_DICT).length;
+  document.getElementById('dexProgressTag').textContent = `图鉴 ${svts.length} / ${totalCN} (${(svts.length/totalCN*100).toFixed(1)}%)`;
+
+  const classCounts = {};
+  for (const s of svts) {
+    const c = getSvtInfo(s.id).cls;
+    classCounts[c] = (classCounts[c] || 0) + 1;
+  }
+  const classEntries = Object.entries(classCounts).sort((a, b) => b[1] - a[1]);
+  const maxC = classEntries[0]?.[1] || 1;
+  document.getElementById('classChart').innerHTML = classEntries.map(([cls, cnt]) => `
+    <div class="bar-row">
+      <div class="bar-label">${CLASS_CN[cls] || cls}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(cnt/maxC*100).toFixed(1)}%"></div></div>
+      <div class="bar-val">${cnt}</div>
+    </div>
+  `).join('');
+
+  // Mastery KPIs & Bond Chart
+  const ssrCnt = svts.filter(s => getSvtInfo(s.id).rarity === 5).length;
+  const srCnt = svts.filter(s => getSvtInfo(s.id).rarity === 4).length;
+  const s310Cnt = svts.filter(s => s.s1 === 10 && s.s2 === 10 && s.s3 === 10).length;
+  const grailCnt = svts.filter(s => s.exc > 0).length;
+  const fou2000Cnt = svts.filter(s => s.fAtk >= 2000 && s.fHp >= 2000).length;
+  const bond10Plus = svts.filter(s => s.bond >= 10).length;
+  const bond15 = svts.filter(s => s.bond >= 15).length;
+
+  document.getElementById('bond10Tag').textContent = `羁绊10+ 共 ${bond10Plus} 位 (满15绊 ${bond15} 位)`;
+  document.getElementById('masteryKpis').innerHTML = `
+    <div class="kpi-box"><div class="k">五星 / 四星</div><div class="v">${ssrCnt} <span style="font-size:13px;color:var(--text-sub)">/ ${srCnt}</span></div></div>
+    <div class="kpi-box"><div class="k">310 从者</div><div class="v">${s310Cnt}</div></div>
+    <div class="kpi-box"><div class="k">喂杯 / 2000芙</div><div class="v">${grailCnt} <span style="font-size:13px;color:var(--text-sub)">/ ${fou2000Cnt}</span></div></div>
+  `;
+
+  const bondBuckets = [
+    { label: '羁绊 15 (满)', cnt: svts.filter(s => s.bond === 15).length, cls: 'gold' },
+    { label: '羁绊 11~14', cnt: svts.filter(s => s.bond >= 11 && s.bond <= 14).length, cls: 'gold' },
+    { label: '羁绊 10', cnt: svts.filter(s => s.bond === 10).length, cls: 'purple' },
+    { label: '羁绊 6~9', cnt: svts.filter(s => s.bond >= 6 && s.bond <= 9).length, cls: '' },
+    { label: '羁绊 0~5', cnt: svts.filter(s => s.bond <= 5).length, cls: '' },
+  ];
+  const maxB = Math.max(...bondBuckets.map(b => b.cnt), 1);
+  document.getElementById('bondChart').innerHTML = bondBuckets.map(b => `
+    <div class="bar-row">
+      <div class="bar-label">${b.label}</div>
+      <div class="bar-track"><div class="bar-fill ${b.cls}" style="width:${(b.cnt/maxB*100).toFixed(1)}%"></div></div>
+      <div class="bar-val">${b.cnt}</div>
+    </div>
+  `).join('');
+}
+
+function populateClassSelect() {
+  const sel = document.getElementById('svtClass');
+  const present = new Set(SNAPSHOT.servants.map(s => getSvtInfo(s.id).cls));
+  sel.innerHTML = '<option value="all">全部职阶</option>' +
+    [...present].map(c => `<option value="${c}">${CLASS_CN[c] || c}</option>`).join('');
+}
+
+function renderServantGrid() {
+  const q = document.getElementById('svtSearch').value.trim().toLowerCase();
+  const rar = document.getElementById('svtRarity').value;
+  const cls = document.getElementById('svtClass').value;
+  const sort = document.getElementById('svtSort').value;
+
+  let list = SNAPSHOT.servants.map(s => ({ ...s, info: getSvtInfo(s.id) }));
+
+  if (q) list = list.filter(s => s.info.name.toLowerCase().includes(q) || s.id.includes(q));
+  if (rar !== 'all') list = list.filter(s => String(s.info.rarity) === rar);
+  if (cls !== 'all') list = list.filter(s => s.info.cls === cls);
+
+  if (activeQuickFilter === 'grand') list = list.filter(s => s.isGrand);
+  else if (activeQuickFilter === 'grailed') list = list.filter(s => s.exc > 0);
+  else if (activeQuickFilter === 's310') list = list.filter(s => s.s1 === 10 && s.s2 === 10 && s.s3 === 10);
+  else if (activeQuickFilter === 'ssrNot310') list = list.filter(s => s.info.rarity === 5 && !(s.s1 === 10 && s.s2 === 10 && s.s3 === 10));
+  else if (activeQuickFilter === 'fou2000') list = list.filter(s => s.fAtk >= 2000 && s.fHp >= 2000);
+  else if (activeQuickFilter === 'bond10') list = list.filter(s => s.bond >= 10);
+  else if (activeQuickFilter === 'bondFarm') list = list.filter(s => s.bond >= 6 && s.bond <= 9);
+  else if (activeQuickFilter === 'coin300') list = list.filter(s => s.coins >= 300);
+  else if (activeQuickFilter === 'hasAppend') list = list.filter(s => (s.appends || []).some(lv => lv > 0));
+  else if (activeQuickFilter === 'hasPaw') list = list.filter(s => (s.pawSum || 0) > 0);
+  else if (activeQuickFilter === 'hasCode') list = list.filter(s => (s.codeCount || 0) > 0);
+
+  list.sort((a, b) => {
+    if (sort === 'lv') return b.lv - a.lv || b.info.rarity - a.info.rarity || b.bond - a.bond;
+    if (sort === 'bond') return b.bond - a.bond || b.bondExp - a.bondExp;
+    if (sort === 'rarity') return b.info.rarity - a.info.rarity || b.lv - a.lv;
+    if (sort === 'np') return b.np - a.np || b.info.rarity - a.info.rarity;
+    if (sort === 'coins') return b.coins - a.coins;
+    if (sort === 'atk') return b.atk - a.atk;
+    return 0;
+  });
+
+  document.getElementById('svtCountTag').textContent = `显示 ${list.length} / ${SNAPSHOT.servants.length} 位`;
+
+  const display = list.slice(0, 120);
+  document.getElementById('svtGrid').innerHTML = display.map(s => {
+    const rCls = s.info.rarity === 5 ? 'ssr' : s.info.rarity === 4 ? 'sr' : 'r';
+    const is310 = s.s1 === 10 && s.s2 === 10 && s.s3 === 10;
+    const extras = [];
+    if (s.fAtk >= 2000) extras.push('<span class="mbadge gold">2000芙芙</span>');
+    (s.appends || []).forEach((lv, idx) => {
+      if (lv > 0) extras.push(`<span class="mbadge ${lv===10?'gold':''}">追${idx+1} Lv.${lv}</span>`);
+    });
+    if (s.pawSum > 0) extras.push(`<span class="mbadge gold">足迹 +${s.pawSum}</span>`);
+    if (s.codeCount > 0) extras.push(`<span class="mbadge">纹章 ×${s.codeCount}</span>`);
+    return `
+      <div class="svt-card ${rCls}">
+        <div class="svt-card-head">
+          <img class="svt-avatar r${s.info.rarity}" src="${s.info.face}" alt="${s.info.name}" loading="lazy" />
+          <div class="svt-card-body">
+            <div class="svt-card-top">
+              <div class="svt-name" title="${s.info.name}">${s.isGrand ? '👑 ' : ''}${s.info.name}</div>
+              <div class="svt-lv">Lv.${s.lv}</div>
+            </div>
+            <div class="svt-meta-line">
+              <span>${'★'.repeat(Math.max(s.info.rarity, 0)) || '★0'} · ${CLASS_CN[s.info.cls] || s.info.cls}</span>
+              <span>ATK ${fmt(s.atk)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="svt-stats-row">
+          <div class="svt-stat-cell ${s.np>=5?'gold':''}"><div class="k">宝具</div><div class="v">NP ${s.np}</div></div>
+          <div class="svt-stat-cell ${is310?'green':''}"><div class="k">主动技能</div><div class="v">${s.s1}/${s.s2}/${s.s3}</div></div>
+          <div class="svt-stat-cell ${s.bond>=10?'pink':''}"><div class="k">羁绊</div><div class="v">Lv.${s.bond}</div></div>
+          <div class="svt-stat-cell ${s.coins>=300?'gold':''}"><div class="k">硬币</div><div class="v">${fmt(s.coins)}</div></div>
+        </div>
+        ${extras.length ? `<div class="svt-extra-row">${extras.join('')}</div>` : ''}
+      </div>
+    `;
+  }).join('') + (list.length > 120 ? `<div style="grid-column:1/-1;text-align:center;padding:16px;color:var(--text-sub);font-size:13px">已显示前 120 位，请使用上方搜索或筛选器缩小范围</div>` : '');
+}
+
+document.querySelectorAll('#cmdCardFilter .chip').forEach(ch => {
+  ch.addEventListener('click', () => {
+    document.querySelectorAll('#cmdCardFilter .chip').forEach(c => c.classList.remove('active'));
+    ch.classList.add('active');
+    cmdCardFilterMode = ch.dataset.cf;
+    renderEnhancement();
+  });
+});
+
+function renderEnhancement() {
+  const svts = SNAPSHOT.servants;
+  const withAppend = svts.filter(s => (s.appends || []).some(lv => lv > 0));
+  const totalAppendUnlocked = withAppend.reduce((sum, s) => sum + s.appends.filter(lv => lv > 0).length, 0);
+  const totalAppendMax = withAppend.reduce((sum, s) => sum + s.appends.filter(lv => lv === 10).length, 0);
+  const withPaw = svts.filter(s => (s.pawSum || 0) > 0);
+  const totalPawPts = withPaw.reduce((sum, s) => sum + s.pawSum, 0);
+  const withCode = svts.filter(s => (s.codeCount || 0) > 0);
+  const totalCodeSlots = withCode.reduce((sum, s) => sum + s.codeCount, 0);
+
+  document.getElementById('enhSummaryTag').textContent = `追加 ${withAppend.length} 位 · 足迹 ${withPaw.length} 位 · 纹章 ${withCode.length} 位`;
+  document.getElementById('enhKpis').innerHTML = `
+    <div class="kpi-box"><div class="k">已开追加技能从者</div><div class="v">${withAppend.length} 位</div><div class="s">共解锁 ${totalAppendUnlocked} 槽 · 满级 Lv.10 共 ${totalAppendMax} 个</div></div>
+    <div class="kpi-box"><div class="k">指令卡强化 (兽之足迹)</div><div class="v">${withPaw.length} 位</div><div class="s">累计强化 +${fmt(totalPawPts)} (折合 ${Math.round(totalPawPts/20)} 枚足迹)</div></div>
+    <div class="kpi-box"><div class="k">已刻印纹章从者</div><div class="v">${withCode.length} 位</div><div class="s">已装备 ${totalCodeSlots} 枚 · 图鉴收集 ${SNAPSHOT.master.ccCount || 0} / ${Object.keys(CC_DICT).length}</div></div>
+    <div class="kpi-box"><div class="k">纹章开启器 / 移除器</div><div class="v">${getItemNum(5000)} / ${getItemNum(5001)} / ${getItemNum(5002)}</div><div class="s">迅/技/力开启器 · 移除器 ${getItemNum(5003)}</div></div>
+  `;
+
+  // Command Card + Engraved Command Code List
+  let ccSvts = svts.filter(s => {
+    if (cmdCardFilterMode === 'paw') return (s.pawSum || 0) > 0;
+    if (cmdCardFilterMode === 'code') return (s.codeCount || 0) > 0;
+    return (s.pawSum || 0) > 0 || (s.codeCount || 0) > 0;
+  }).map(s => ({ ...s, info: getSvtInfo(s.id) }))
+    .sort((a, b) => (b.pawSum - a.pawSum) || (b.codeCount - a.codeCount) || (b.lv - a.lv));
+
+  document.getElementById('cmdCardList').innerHTML = ccSvts.map(s => {
+    const deck = CARD_DICT[s.id] || ['3', '1', '1', '2', '2'];
+    const slotsHtml = [0, 1, 2, 3, 4].map(i => {
+      const meta = CARD_META[deck[i]] || { cls: 'arts', label: 'CARD ' + (i + 1) };
+      const paw = (s.paws && s.paws[i]) || 0;
+      const pawCls = paw >= 500 ? 'max' : (paw > 0 ? 'mid' : '');
+      const codeVal = s.codes ? s.codes[i] : 0;
+      let ccHtml = '<div class="cc-empty">未开纹章槽</div>';
+      if (codeVal === -1) ccHtml = '<div class="cc-empty" style="color:var(--cyan-bright)">已开槽 · 空</div>';
+      else if (typeof codeVal === 'string' && CC_DICT[codeVal]) {
+        const cc = CC_DICT[codeVal];
+        ccHtml = `<img src="${cc[2]}" alt="${cc[0]}" loading="lazy" /><div class="cc-name" title="${cc[0]} (★${cc[1]})">${cc[0]}</div>`;
+      }
+      return `
+        <div class="cmd-slot ${meta.cls}">
+          <div class="cmd-top">
+            <span class="cmd-type">${meta.label}</span>
+            <span class="paw-badge ${pawCls}">+${paw}</span>
+          </div>
+          <div class="cc-box">${ccHtml}</div>
+        </div>
+      `;
+    }).join('');
+    return `
+      <div class="enh-row">
+        <div class="enh-svt-head">
+          <img class="svt-avatar r${s.info.rarity}" src="${s.info.face}" alt="${s.info.name}" loading="lazy" />
+          <div style="min-width:0">
+            <div style="font-family:var(--font-serif);font-size:14px;font-weight:700;color:var(--gold-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.isGrand?'👑 ':''}${s.info.name}</div>
+            <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-sub);margin:2px 0">Lv.${s.lv} · ★${s.info.rarity} · ${CLASS_CN[s.info.cls]||s.info.cls}</div>
+            <div class="mini-badges">
+              ${s.pawSum > 0 ? `<span class="mbadge ${s.pawSum>=2500?'gold':''}">足迹 +${s.pawSum}/2500</span>` : ''}
+              ${s.codeCount > 0 ? `<span class="mbadge green">刻印 ${s.codeCount}/5</span>` : ''}
+            </div>
+          </div>
+        </div>
+        <div class="cc-5grid">${slotsHtml}</div>
+      </div>
+    `;
+  }).join('') || '<div style="color:var(--text-muted);font-size:13px">暂无符合条件的指令卡强化或刻印记录</div>';
+
+  // Append Skills Matrix
+  const q = (document.getElementById('appendSearch')?.value || '').trim().toLowerCase();
+  const slotF = document.getElementById('appendSlotFilter')?.value || 'all';
+  let apList = withAppend.map(s => ({ ...s, info: getSvtInfo(s.id) }));
+  if (q) apList = apList.filter(s => s.info.name.toLowerCase().includes(q) || s.id.includes(q));
+  if (slotF !== 'all') apList = apList.filter(s => (s.appends[Number(slotF)] || 0) > 0);
+  apList.sort((a, b) => {
+    const sumA = a.appends.reduce((x, y) => x + y, 0);
+    const sumB = b.appends.reduce((x, y) => x + y, 0);
+    return (b.isGrand - a.isGrand) || (sumB - sumA) || (b.lv - a.lv);
+  });
+
+  document.getElementById('appendGrid').innerHTML = apList.map(s => {
+    const slots = s.appends.map((lv, idx) => {
+      const cls = lv === 10 ? 'max' : (lv > 0 ? 'on' : '');
+      return `
+        <div class="ap-slot ${cls}">
+          <div class="ap-k">${APPEND_SHORT[idx]}</div>
+          <div class="ap-v">${lv > 0 ? 'Lv.' + lv : '—'}</div>
+        </div>
+      `;
+    }).join('');
+    return `
+      <div class="append-card">
+        <div style="display:flex;align-items:center;gap:10px">
+          <img class="svt-avatar r${s.info.rarity}" style="width:44px;height:44px" src="${s.info.face}" alt="${s.info.name}" loading="lazy" />
+          <div style="min-width:0;flex:1">
+            <div style="font-family:var(--font-serif);font-size:13.5px;font-weight:700;color:var(--text-main);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.isGrand?'👑 ':''}${s.info.name}</div>
+            <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-sub)">Lv.${s.lv} · 宝${s.np} · 技能 ${s.s1}/${s.s2}/${s.s3} · 硬币 ${s.coins}</div>
+          </div>
+        </div>
+        <div class="append-slots">${slots}</div>
+      </div>
+    `;
+  }).join('') || '<div style="color:var(--text-muted);font-size:13px">暂无匹配的追加技能记录</div>';
+}
+
+function renderClassBoards() {
+  const cbMap = new Map(SNAPSHOT.classBoards.map(b => [b.id, b]));
+  document.getElementById('csResourceKpis').innerHTML = `
+    <div class="kpi-box"><div class="k">星光之砂</div><div class="v">${fmt(getItemNum(50))}</div><div class="s">日常白纸化地球产出</div></div>
+    <div class="kpi-box"><div class="k">新星火炬</div><div class="v">${fmt(getItemNum(51))}</div><div class="s">基础节点解锁</div></div>
+    <div class="kpi-box"><div class="k">明星火炬</div><div class="v">${fmt(getItemNum(52))}</div><div class="s">进阶节点解锁</div></div>
+    <div class="kpi-box"><div class="k">极星火炬</div><div class="v">${fmt(getItemNum(53))}</div><div class="s">终极节点解锁</div></div>
+    <div class="kpi-box"><div class="k">回溯罗盘</div><div class="v">${fmt(getItemNum(70))}</div><div class="s">星图重置道具</div></div>
+  `;
+
+  let baseUnlocked = 0, baseTotal = 0;
+  document.getElementById('baseCsGrid').innerHTML = BASE_BOARDS.map(b => {
+    const u = cbMap.get(b.id) || { sq: 0, lk: 0 };
+    const cur = u.sq + u.lk;
+    const max = b.signMax + b.lockMax;
+    baseUnlocked += cur; baseTotal += max;
+    const pct = (cur / max * 100).toFixed(1);
+    const done = cur >= max;
+    const cls = done ? 'complete' : (cur === 0 ? 'unstarted' : '');
+    const crystal = getItemNum(b.crystalId);
+    return `
+      <div class="cs-card ${cls}">
+        <div class="cs-head">
+          <span class="cs-name">${b.name}星图</span>
+          <span class="cs-pct" style="color:${done?'#6ee7b7':cur===0?'#fca5a5':'var(--cyan-bright)'}">${pct}%</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill ${done?'done':''}" style="width:${pct}%"></div></div>
+        <div class="cs-stats">
+          <span>星迹 ${u.sq}/${b.signMax} · 星锁 ${u.lk}/${b.lockMax}</span>
+          <span>结晶 ${fmt(crystal)}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+  document.getElementById('csTotalTag').textContent = `总进度 ${baseUnlocked} / ${baseTotal} (${(baseUnlocked/baseTotal*100).toFixed(1)}%)`;
+
+  let gUnlocked = 0, gTotal = 0;
+  document.getElementById('grandCsGrid').innerHTML = Object.entries(GRAND_SLOTS).map(([id, name]) => {
+    const u = cbMap.get(Number(id)) || { sq: 0 };
+    gUnlocked += u.sq; gTotal += 16;
+    const pct = (u.sq / 16 * 100).toFixed(0);
+    const done = u.sq >= 16;
+    return `
+      <div class="cs-card ${done ? 'complete' : ''}">
+        <div class="cs-head">
+          <span class="cs-name">${name}</span>
+          <span class="cs-pct" style="color:${done?'#6ee7b7':'var(--cyan-bright)'}">${u.sq}/16</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill ${done?'done':''}" style="width:${pct}%"></div></div>
+        <div class="cs-stats"><span>冠位星图节点</span><span>${done ? '✦ 已圆满' : '进行中'}</span></div>
+      </div>
+    `;
+  }).join('');
+  document.getElementById('gsTotalTag').textContent = `冠位星图 ${gUnlocked} / ${gTotal} (${(gUnlocked/gTotal*100).toFixed(1)}%)`;
+}
+
+const MAT_PLAN_KEY = 'chaldea_mat_plan_v1';
+function loadMatPlan() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MAT_PLAN_KEY) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch (_) { return {}; }
+}
+function saveMatPlan(plan) {
+  try { localStorage.setItem(MAT_PLAN_KEY, JSON.stringify(plan)); } catch (_) {}
+}
+function setMatPlanPreset(val, btn) {
+  const inp = document.getElementById('matPlanQty');
+  if (inp) inp.value = String(val);
+  if (btn) {
+    document.querySelectorAll('#matPlanPresets .chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+  }
+}
+function adjustMatPlan(id, delta) {
+  const plan = loadMatPlan();
+  const next = Math.max(0, Number(plan[id] || 0) + delta);
+  if (next <= 0) delete plan[id];
+  else plan[id] = next;
+  saveMatPlan(plan);
+  renderMaterials();
+}
+function addSelectedMatToPlan() {
+  const sel = document.getElementById('matPlanSelect');
+  const qtyEl = document.getElementById('matPlanQty');
+  if (!sel || !sel.value) return;
+  const qty = Math.max(1, Number(qtyEl && qtyEl.value) || 36);
+  const plan = loadMatPlan();
+  plan[sel.value] = Number(plan[sel.value] || 0) + qty;
+  saveMatPlan(plan);
+  renderMaterials();
+}
+function importLowMatsToPlan() {
+  const safeLine = Math.max(20, Number(document.getElementById('matSafeLine')?.value) || 200);
+  const lowThresh = Math.floor(safeLine * 0.5);
+  const plan = loadMatPlan();
+  Object.keys(ITEM_DICT)
+    .filter(id => Number(id) >= 6500 && Number(id) < 6600 && getItemNum(id) < lowThresh)
+    .forEach(id => { plan[id] = Math.max(Number(plan[id] || 0), safeLine); });
+  saveMatPlan(plan);
+  renderMaterials();
+}
+function clearMatPlan() {
+  saveMatPlan({});
+  renderMaterials();
+}
+
+function renderMaterials() {
+  const actMax = SNAPSHOT.master.actMax || 150;
+  const gApp = getItemNum(100), sApp = getItemNum(101), bApp = getItemNum(102), blueApp = getItemNum(104), sap = getItemNum(103);
+  const totalAp = gApp * actMax + sApp * Math.floor(actMax / 2) + bApp * 10 + blueApp * 40;
+  const targetBoxes = Math.max(1, Number(document.getElementById('lottoTargetBoxes')?.value) || 100);
+  const apPerBox = Math.max(60, Number(document.getElementById('lottoApPerBox')?.value) || 128);
+  const estBoxes = Math.floor(totalAp / apPerBox);
+  const needAp = targetBoxes * apPerBox;
+  const needGoldApples = Math.ceil(needAp / actMax);
+  const remainAp = totalAp - needAp;
+
+  document.getElementById('apKpis').innerHTML = `
+    <div class="kpi-box"><div class="k">黄金果实</div><div class="v">${fmt(gApp)}</div><div class="s">回复 ${actMax} AP/个</div></div>
+    <div class="kpi-box"><div class="k">赤铜 / 青铜果实</div><div class="v">${fmt(bApp)} <span style="font-size:13px;color:var(--text-sub)">/ ${fmt(blueApp)}</span></div><div class="s">白银果实 ${sApp}</div></div>
+    <div class="kpi-box"><div class="k">青铜树苗</div><div class="v">${fmt(sap)}</div><div class="s">可随时把溢出 AP 存蓝苹果</div></div>
+    <div class="kpi-box"><div class="k">总折算 AP 储备</div><div class="v">${fmt(totalAp)}</div><div class="s">按 ${apPerBox} AP/池 约可刷 ${fmt(estBoxes)} 池</div></div>
+  `;
+  const simEl = document.getElementById('lottoSimResult');
+  if (simEl) {
+    simEl.innerHTML = remainAp >= 0
+      ? `需 <b style="color:var(--gold-bright)">${fmt(needAp)} AP</b>（约 ${fmt(needGoldApples)} 金苹果） · <span style="color:#6ee7b7">库存充足，刷完仍余 ${fmt(remainAp)} AP</span>`
+      : `需 <b style="color:var(--gold-bright)">${fmt(needAp)} AP</b>（约 ${fmt(needGoldApples)} 金苹果） · <span style="color:#fca5a5">当前尚缺 ${fmt(-remainAp)} AP</span>`;
+  }
+
+  const plan = loadMatPlan();
+  const allNormalMats = Object.entries(ITEM_DICT)
+    .filter(([id]) => Number(id) >= 6500 && Number(id) < 6600)
+    .map(([id, info]) => ({ id: String(id), num: getItemNum(id), name: info[0], icon: info[1] }));
+
+  // Populate planner select once or preserve selection
+  const planSel = document.getElementById('matPlanSelect');
+  if (planSel) {
+    const prevVal = planSel.value;
+    const sortedByName = [...allNormalMats].sort((a, b) => a.num - b.num);
+    planSel.innerHTML = sortedByName.map(m => `<option value="${m.id}">${m.name}（当前 ${fmt(m.num)}）</option>`).join('');
+    if (prevVal && sortedByName.some(m => m.id === prevVal)) planSel.value = prevVal;
+  }
+
+  // Render Material Target Planner
+  const planEntries = Object.entries(plan)
+    .filter(([id, qty]) => Number(qty) > 0 && ITEM_DICT[id])
+    .map(([id, qty]) => {
+      const stock = getItemNum(id);
+      const target = Number(qty);
+      const deficit = Math.max(0, target - stock);
+      return { id, name: ITEM_DICT[id][0], icon: ITEM_DICT[id][1], stock, target, deficit };
+    })
+    .sort((a, b) => b.deficit - a.deficit || b.target - a.target);
+
+  const totalDeficit = planEntries.reduce((s, e) => s + e.deficit, 0);
+  const doneCount = planEntries.filter(e => e.deficit === 0).length;
+  // Rough Free Quest average AP per material drop (~45 AP avg across bronze/silver/gold)
+  const estFarmAp = totalDeficit * 45;
+  const estFarmGold = Math.ceil(estFarmAp / actMax);
+
+  const planKpiEl = document.getElementById('matPlanKpis');
+  if (planKpiEl) {
+    planKpiEl.innerHTML = `
+      <div class="kpi-box"><div class="k">已规划素材</div><div class="v">${planEntries.length} 种</div><div class="s">已达标 ${doneCount} / ${planEntries.length}</div></div>
+      <div class="kpi-box"><div class="k">总缺口件数</div><div class="v" style="color:${totalDeficit>0?'#fca5a5':'#6ee7b7'}">${fmt(totalDeficit)}</div><div class="s">${totalDeficit>0?'建议优先靠活动商店/无限池补齐':'全部规划素材已达标！'}</div></div>
+      <div class="kpi-box"><div class="k">日常 Free 本估算</div><div class="v">${fmt(estFarmAp)} AP</div><div class="s">约折合 ${fmt(estFarmGold)} 金苹果（均值参考）</div></div>
+      <div class="kpi-box"><div class="k">苹果覆盖度</div><div class="v" style="color:${totalAp>=estFarmAp?'#6ee7b7':'#fca5a5'}">${totalAp>=estFarmAp?'完全覆盖':'储备不足'}</div><div class="s">当前总储备 ${fmt(totalAp)} AP</div></div>
+    `;
+  }
+
+  const planListEl = document.getElementById('matPlanList');
+  if (planListEl) {
+    if (!planEntries.length) {
+      planListEl.innerHTML = '<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--text-sub);font-size:13px;border:1px dashed rgba(92,225,255,0.2);border-radius:8px">暂未添加素材规划。可在上方下拉选择素材，或直接点击下方素材卡上的「+ 规划」 / 「一键导入告急素材」。</div>';
+    } else {
+      planListEl.innerHTML = planEntries.map(e => {
+        const pct = Math.min(100, Math.round((e.stock / Math.max(1, e.target)) * 100));
+        return `
+          <div class="mat-plan-item ${e.deficit===0?'done':''}">
+            <div class="mat-card-top">
+              <img class="mat-icon" src="${e.icon}" alt="${e.name}" loading="lazy" />
+              <div class="mat-info">
+                <div class="mat-name">${e.name}</div>
+                <div class="mat-num-row">
+                  <span style="font-family:var(--font-mono);font-size:13px;color:var(--text-sub)">库存 <b style="color:var(--gold-bright)">${fmt(e.stock)}</b> / 目标 <b>${fmt(e.target)}</b></span>
+                  <span class="mat-badge" style="${e.deficit>0?'background:rgba(239,68,68,0.24);color:#fca5a5':'background:rgba(52,211,153,0.18);color:#6ee7b7'}">${e.deficit>0 ? '缺 ' + fmt(e.deficit) : '已达标'}</span>
+                </div>
+              </div>
+            </div>
+            <div class="mat-bar-track"><div class="mat-bar-fill" style="width:${pct}%;${e.deficit>0?'background:linear-gradient(90deg,#f59e0b,#fbbf24)':''}"></div></div>
+            <div class="mat-actions">
+              <span>完成度 ${pct}%</span>
+              <div style="display:flex;gap:5px">
+                <button class="mat-mini-btn" type="button" onclick="adjustMatPlan('${e.id}', -18)">-18</button>
+                <button class="mat-mini-btn gold" type="button" onclick="adjustMatPlan('${e.id}', 18)">+18</button>
+                <button class="mat-mini-btn danger" type="button" onclick="adjustMatPlan('${e.id}', -${e.target})">移除</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  const rareIds = ['7999', '7998', '6999', '1000', '46', '94137703', '48', '50', '51', '52', '53', '2102', '2103', '2104', '2105', '2106', '2109'];
+  document.getElementById('rareMatGrid').innerHTML = rareIds.map(id => {
+    const info = ITEM_DICT[id];
+    if (!info) return '';
+    const num = getItemNum(id);
+    const isLow = (id === '1000' && num === 0) || (id === '50' && num < 100);
+    return `
+      <div class="mat-card ${isLow ? 'low' : ''}">
+        <div class="mat-card-top">
+          <img class="mat-icon" src="${info[1]}" alt="${info[0]}" loading="lazy" />
+          <div class="mat-info">
+            <div class="mat-name">${info[0]}</div>
+            <div class="mat-num-row">
+              <div class="mat-num">${fmt(num)}</div>
+              ${isLow ? '<span class="mat-badge">偏低</span>' : ''}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const safeLine = Math.max(20, Number(document.getElementById('matSafeLine')?.value) || 200);
+  const lowThresh = Math.floor(safeLine * 0.5);
+  const q = document.getElementById('matSearch').value.trim().toLowerCase();
+  const sortDir = document.getElementById('matSort').value;
+  let mats = [...allNormalMats];
+
+  if (q) mats = mats.filter(m => m.name.toLowerCase().includes(q));
+  if (activeMatFilter === 'low') mats = mats.filter(m => m.num < lowThresh);
+  else if (activeMatFilter === 'mid') mats = mats.filter(m => m.num >= lowThresh && m.num < safeLine);
+  else if (activeMatFilter === 'ok') mats = mats.filter(m => m.num >= safeLine);
+  else if (activeMatFilter === 'planned') mats = mats.filter(m => Number(plan[m.id] || 0) > 0);
+
+  mats.sort((a, b) => sortDir === 'asc' ? a.num - b.num : b.num - a.num);
+
+  document.getElementById('normalMatGrid').innerHTML = mats.length ? mats.map(m => {
+    const lvl = m.num < lowThresh ? 'low' : (m.num < safeLine ? 'mid' : '');
+    const statusLabel = lvl === 'low' ? '告急' : (lvl === 'mid' ? '偏低' : '充裕');
+    const pct = Math.min(100, Math.round((m.num / safeLine) * 100));
+    const plannedTarget = Number(plan[m.id] || 0);
+    const deficit = Math.max(0, plannedTarget - m.num);
+    return `
+      <div class="mat-card ${lvl} ${plannedTarget>0?'planned':''}">
+        <div class="mat-card-top">
+          <img class="mat-icon" src="${m.icon}" alt="${m.name}" loading="lazy" />
+          <div class="mat-info">
+            <div class="mat-name">${m.name}</div>
+            <div class="mat-num-row">
+              <div class="mat-num">${fmt(m.num)}</div>
+              <span class="mat-badge">${statusLabel}</span>
+            </div>
+          </div>
+        </div>
+        <div class="mat-bar-track"><div class="mat-bar-fill" style="width:${pct}%"></div></div>
+        <div class="mat-actions">
+          <span>${plannedTarget>0 ? `目标 ${fmt(plannedTarget)} · ${deficit>0 ? '缺 ' + fmt(deficit) : '已达标'}` : `安全线 ${pct}%`}</span>
+          <button class="mat-mini-btn ${plannedTarget>0?'gold':''}" type="button" onclick="adjustMatPlan('${m.id}', 36)">${plannedTarget>0 ? '+36' : '+ 规划'}</button>
+        </div>
+      </div>
+    `;
+  }).join('') : '<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--text-sub);font-size:13px">当前筛选条件下暂无素材。</div>';
+}
+
+// --- PLANNER 0: CURRENT PROBABILITY ANALYZER ---
+function syncCurrentPulls() {
+  const useBonus = document.getElementById('use11Bonus').checked;
+  const stockPulls = calcStockPulls(useBonus);
+  const slider = document.getElementById('simPullsRange');
+  slider.value = Math.min(1500, Math.max(11, stockPulls));
+}
+function resetSimPullsToStock() {
+  syncCurrentPulls();
+  renderProbAnalyzer();
+}
+function renderProbAnalyzer() {
+  const useBonus = document.getElementById('use11Bonus').checked;
+  const repeatPity = document.getElementById('repeatPity').checked;
+  const stockPulls = calcStockPulls(useBonus);
+  const n = Number(document.getElementById('simPullsRange').value);
+  const isStock = n === stockPulls;
+  const sqCost = useBonus ? Math.ceil(n / 11) * 30 : n * 3;
+  document.getElementById('simPullsLabel').textContent = `${fmt(n)} 抽 (${isStock ? '当前真实库存' : '模拟投入 ≈ ' + fmt(sqCost) + ' 石'})`;
+  document.getElementById('probModeTag').textContent = `精确马尔可夫 DP · ${repeatPity ? '可重复330保底' : '仅首宝330保底'}`;
+
+  const dist = calcFgoProbDist(n, repeatPity, 0.008);
+  const srProb = (1 - Math.pow(1 - 0.015, n)) * 100;
+  const pitiesCovered = Math.floor(n / 330);
+  const upAvgRate = n > 0 ? (dist.expected / n) * 100 : 0.8;
+  const upAvgPulls = dist.expected > 0 ? (n / dist.expected) : 125;
+  const allSsrExpected = dist.expected + Math.max(0, n - dist.pityHitProb) * 0.002;
+  const allSsrAvgRate = n > 0 ? (allSsrExpected / n) * 100 : 1.0;
+  const allSsrAvgPulls = allSsrExpected > 0 ? (n / allSsrExpected) : 100;
+
+  document.getElementById('probSummaryKpis').innerHTML = `
+    <div class="kpi-box"><div class="k">当前平均出 5★ 概率</div><div class="v" style="color:var(--cyan-bright)">${allSsrAvgRate.toFixed(2)}% <span style="font-size:13px;color:var(--text-sub)">/ ${allSsrAvgPulls.toFixed(1)}抽</span></div><div class="s">单UP综合 ${upAvgRate.toFixed(2)}% (均 ${upAvgPulls.toFixed(1)} 抽/UP)</div></div>
+    <div class="kpi-box"><div class="k">期望出货宝具数</div><div class="v">${dist.expected.toFixed(2)} 宝</div><div class="s">0.8% 单UP + 330保底 · 含歪 ${allSsrExpected.toFixed(2)} 金</div></div>
+    <div class="kpi-box"><div class="k">至少 1 宝概率</div><div class="v" style="color:${dist.atLeast[1]>=0.999?'#6ee7b7':'var(--gold-bright)'}">${(dist.atLeast[1]*100).toFixed(2)}%</div><div class="s">${pitiesCovered >= 1 ? '已稳吃 ' + pitiesCovered + ' 次330保底' : '距保底还差 ' + (330-n) + ' 抽'}</div></div>
+    <div class="kpi-box"><div class="k">至少 2 宝 / 5 宝概率</div><div class="v">${(dist.atLeast[2]*100).toFixed(1)}% <span style="font-size:13px;color:var(--text-sub)">/ ${(dist.atLeast[5]*100).toFixed(1)}%</span></div><div class="s">3宝概率 ${(dist.atLeast[3]*100).toFixed(1)}% · 四星UP ${srProb.toFixed(1)}%</div></div>
+  `;
+
+  document.getElementById('probBarsGrid').innerHTML = [1, 2, 3, 4, 5, 6].map(k => {
+    const pct = dist.atLeast[k] * 100;
+    const exact = (dist.atLeast[k] - (dist.atLeast[k + 1] || 0)) * 100;
+    return `
+      <div class="prob-col ${pct >= 80 ? 'hi' : ''}">
+        <div class="prob-lbl">≥ ${k} 宝${k===6?' (满配)':''}</div>
+        <div class="prob-bar-wrap"><div class="prob-bar-fill" style="height:${Math.max(2, pct).toFixed(1)}%"></div></div>
+        <div class="prob-pct">${pct >= 99.95 ? '100%' : pct.toFixed(1) + '%'}</div>
+        <div class="prob-sub">恰好${k}宝 ${Math.max(0, exact).toFixed(1)}%</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// --- PLANNER 2: GRAIL & LV.120 ---
+function populateGrailSelect() {
+  const sel = document.getElementById('grailSvtSelect');
+  const sorted = [...SNAPSHOT.servants]
+    .map(s => ({ ...s, info: getSvtInfo(s.id) }))
+    .sort((a, b) => (b.isGrand - a.isGrand) || (b.lv - a.lv) || (b.coins - a.coins));
+  sel.innerHTML = sorted.map(s =>
+    `<option value="${s.id}">${s.isGrand?'[冠位] ':''}${s.info.name} (Lv.${s.lv} · 宝${s.np} · 羁绊${s.bond} · 硬币${s.coins})</option>`
+  ).join('');
+  document.getElementById('grailStockTag').textContent = `当前持有圣杯: ${getItemNum(7999)} 个`;
+}
+
+function calcGrailCost(rarity, curLv, targetLv) {
+  const baseMax = rarity === 5 ? 90 : rarity === 4 ? 80 : rarity === 3 ? 70 : rarity === 2 ? 65 : 60;
+  const effCur = Math.max(curLv, baseMax);
+  if (targetLv <= effCur) return { grails: 0, coins: 0, qp: 0 };
+  let grails = 0, coins = 0, qp = 0;
+  // Simplified accurate FGO grail brackets
+  if (effCur < 100 && targetLv > effCur) {
+    const upTo100 = Math.min(targetLv, 100);
+    if (effCur < 70 && upTo100 >= 70) { grails += 1; qp += 1e6; }
+    if (effCur < 80 && upTo100 >= 80) { grails += (effCur <= 70 ? 2 : 1); qp += 3e6; }
+    if (effCur < 90 && upTo100 >= 90) { grails += 2; qp += 10e6; }
+    if (upTo100 > 90) {
+      const steps = Math.ceil((upTo100 - Math.max(effCur, 90)) / 2);
+      grails += steps;
+      qp += steps * 11e6;
+    }
+  }
+  if (targetLv > 100) {
+    const start100 = Math.max(effCur, 100);
+    const steps = Math.ceil((targetLv - start100) / 2);
+    grails += steps;
+    coins += steps * 30;
+    qp += steps * 30e6; // ~30M QP per 2 levels (grail + embers)
+  }
+  return { grails, coins, qp };
+}
+
+function renderGrailPlanner() {
+  const sid = document.getElementById('grailSvtSelect').value;
+  const targetLv = Number(document.getElementById('grailTargetLv').value);
+  const appendCnt = Number(document.getElementById('gAppendCount').value);
+  document.getElementById('gAppendVal').textContent = appendCnt + ' 个';
+
+  const s = SNAPSHOT.servants.find(x => x.id === sid);
+  if (!s) return;
+  const info = getSvtInfo(sid);
+  const cost = calcGrailCost(info.rarity, s.lv, targetLv);
+  const totalCoinsNeed = cost.coins + appendCnt * 120;
+  const coinDiff = s.coins - totalCoinsNeed;
+  const grailStock = getItemNum(7999);
+
+  // Estimate remaining bond coins obtainable up to Bond 15
+  const bondCoinTable = [0, 5, 5, 5, 5, 5, 10, 10, 10, 10, 20, 20, 20, 20, 20, 20];
+  let remBondCoins = 0;
+  for (let b = s.bond + 1; b <= 15; b++) remBondCoins += (bondCoinTable[b] || 20);
+
+  document.getElementById('grailResultArea').innerHTML = `
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+      <img class="svt-avatar" src="${info.face}" alt="${info.name}" />
+      <div>
+        <div style="font-family:var(--font-serif);font-size:17px;font-weight:700;color:var(--gold-bright)">${info.name}</div>
+        <div style="font-size:12px;color:var(--text-sub);font-family:var(--font-mono)">当前 Lv.${s.lv} → 目标 Lv.${targetLv} · 持有硬币 ${s.coins} · 羁绊 ${s.bond}/15 (满15绊还可拿 ${remBondCoins} 币)</div>
+      </div>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi-box">
+        <div class="k">所需圣杯</div>
+        <div class="v">${cost.grails}</div>
+        <div class="s">库存 ${grailStock} · ${grailStock >= cost.grails ? '完全充足' : '不足'}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="k">所需硬币 (含被动)</div>
+        <div class="v">${totalCoinsNeed}</div>
+        <div class="s" style="color:${coinDiff>=0?'#6ee7b7':'#fca5a5'}">${coinDiff>=0 ? '已够用 (余 '+coinDiff+')' : '尚缺 '+Math.abs(coinDiff)+' 币'}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="k">预估消耗 QP</div>
+        <div class="v">${(cost.qp/1e8).toFixed(2)} 亿</div>
+        <div class="s">${SNAPSHOT.master.qp >= 9999999999 ? '刚好帮你消化溢出 QP!' : '库存充裕'}</div>
+      </div>
+    </div>
+  `;
+}
+
+function addGrailQueue() {
+  const sid = document.getElementById('grailSvtSelect').value;
+  const targetLv = Number(document.getElementById('grailTargetLv').value);
+  const appendCnt = Number(document.getElementById('gAppendCount').value);
+  if (!sid) return;
+  grailQueue = grailQueue.filter(x => x.sid !== sid);
+  grailQueue.push({ sid, targetLv, appendCnt });
+  savePlans();
+  renderGrailQueue();
+}
+
+function removeGrailQueue(sid) {
+  grailQueue = grailQueue.filter(x => x.sid !== sid);
+  savePlans();
+  renderGrailQueue();
+}
+
+function renderGrailQueue() {
+  const area = document.getElementById('grailQueueArea');
+  if (!grailQueue.length) {
+    area.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:10px;border:1px dashed rgba(92,225,255,0.2);border-radius:3px">点击左侧「+ 加入多从者 120 级队列」，可同时统筹多位真爱从者的圣杯、硬币与 QP 总预算。</div>';
+    return;
+  }
+  let sumGrails = 0, sumQp = 0;
+  const rows = grailQueue.map(q => {
+    const s = SNAPSHOT.servants.find(x => x.id === q.sid);
+    if (!s) return '';
+    const info = getSvtInfo(q.sid);
+    const cost = calcGrailCost(info.rarity, s.lv, q.targetLv);
+    const needCoins = cost.coins + q.appendCnt * 120;
+    const coinDiff = s.coins - needCoins;
+    sumGrails += cost.grails;
+    sumQp += cost.qp;
+    return `
+      <tr>
+        <td style="font-weight:600">${info.name} <span style="color:var(--text-muted);font-family:var(--font-mono)">Lv.${s.lv}→${q.targetLv}</span></td>
+        <td style="font-family:var(--font-mono)">${cost.grails} 杯</td>
+        <td style="font-family:var(--font-mono);color:${coinDiff>=0?'#6ee7b7':'#fca5a5'}">${coinDiff>=0?'充足(余'+coinDiff+')':'缺 '+Math.abs(coinDiff)+' 币'}</td>
+        <td style="font-family:var(--font-mono)">${(cost.qp/1e8).toFixed(2)} 亿</td>
+        <td><button class="btn-del" onclick="removeGrailQueue('${q.sid}')">移除</button></td>
+      </tr>
+    `;
+  }).join('');
+  const grailStock = getItemNum(7999);
+  area.innerHTML = `
+    <div style="font-size:12px;color:var(--cyan-bright);margin-bottom:6px;font-weight:700">
+      已加入队列 (${grailQueue.length} 位) · 合计需 <b>${sumGrails}</b> / ${grailStock} 圣杯 · 预估消耗 <b>${(sumQp/1e8).toFixed(2)} 亿</b> QP
+    </div>
+    <table class="chaldea-table">
+      <thead><tr><th>从者目标</th><th>圣杯</th><th>硬币状态</th><th>预估 QP</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+// --- PLANNER 3: 310 & CLASS SCORE ACTION PLAN ---
+function render310AndCsAction() {
+  const lores = getItemNum(6999);
+  const not310 = SNAPSHOT.servants
+    .map(s => ({ ...s, info: getSvtInfo(s.id) }))
+    .filter(s => s.info.rarity === 5 && !(s.s1 === 10 && s.s2 === 10 && s.s3 === 10))
+    .sort((a, b) => b.lv - a.lv || (b.s1 + b.s2 + b.s3) - (a.s1 + a.s2 + a.s3));
+  document.getElementById('loreActionTag').textContent = `未 310 五星 ${not310.length} 位 · 持有传承结晶 ${lores} 个`;
+
+  document.getElementById('ssrNot310Grid').innerHTML = not310.slice(0, 12).map(s => {
+    const needLore = (s.s1 < 10 ? 1 : 0) + (s.s2 < 10 ? 1 : 0) + (s.s3 < 10 ? 1 : 0);
+    return `
+      <div class="chk-card">
+        <img src="${s.info.face}" alt="${s.info.name}" loading="lazy" />
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.info.name}</div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-sub)">Lv.${s.lv} · 技能 ${s.s1}/${s.s2}/${s.s3} · 缺 ${needLore} 结晶</div>
+        </div>
+      </div>
+    `;
+  }).join('') || '<div style="color:#6ee7b7;font-size:12.5px">✦ 全部五星从者均已 310！</div>';
+
+  const cbMap = new Map(SNAPSHOT.classBoards.map(b => [b.id, b]));
+  const incomplete = BASE_BOARDS.map(b => {
+    const u = cbMap.get(b.id) || { sq: 0, lk: 0 };
+    const rem = (b.signMax + b.lockMax) - (u.sq + u.lk);
+    return { ...b, rem, crystal: getItemNum(b.crystalId) };
+  }).filter(b => b.rem > 0).sort((a, b) => a.rem - b.rem);
+
+  document.getElementById('csRoadmapBody').innerHTML = incomplete.map(b => {
+    const prio = b.rem <= 2 ? '<span class="pill-tag pill-red">极高 (差临门一脚)</span>'
+      : b.rem <= 30 ? '<span class="pill-tag pill-gold">高 (优先推进)</span>'
+      : '<span class="pill-tag pill-cyan">中 (攒砂后开启)</span>';
+    return `
+      <tr>
+        <td style="font-weight:600">${b.name}星图</td>
+        <td style="font-family:var(--font-mono)">剩 ${b.rem} 格</td>
+        <td style="font-family:var(--font-mono)">${fmt(b.crystal)}</td>
+        <td>${prio}</td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="4" style="color:#6ee7b7;text-align:center">✦ 九大基础星图全部圆满！</td></tr>';
+}
+
+// --- PLANNER 4: BOND SQ MINING ---
+document.querySelectorAll('#bondQueueFilter .chip').forEach(ch => {
+  ch.addEventListener('click', () => {
+    document.querySelectorAll('#bondQueueFilter .chip').forEach(c => c.classList.remove('active'));
+    ch.classList.add('active');
+    bondQueueMode = ch.dataset.bf;
+    renderBondMining();
+  });
+});
+
+function toggleBondCheck(sid) {
+  if (bondCheckedSet.has(sid)) bondCheckedSet.delete(sid);
+  else bondCheckedSet.add(sid);
+  savePlans();
+  const cnt = bondCheckedSet.size;
+  document.getElementById('bondSyncTag').textContent = `已勾选 ${cnt} 项 (+${cnt*30} 石)`;
+}
+
+function renderBondMining() {
+  const candidates = SNAPSHOT.servants
+    .filter(s => bondQueueMode === 'high' ? (s.bond >= 10 && s.bond < 15) : (s.bond >= 6 && s.bond <= 9))
+    .map(s => ({ ...s, info: getSvtInfo(s.id) }))
+    .sort((a, b) => b.bond - a.bond || b.bondExp - a.bondExp)
+    .slice(0, 24);
+
+  document.getElementById('bondSyncTag').textContent = `已勾选 ${bondCheckedSet.size} 项 (+${bondCheckedSet.size*30} 石)`;
+
+  document.getElementById('bondMiningBody').innerHTML = candidates.map(s => {
+    const checked = bondCheckedSet.has(s.id) ? 'checked' : '';
+    const tip = s.bond >= 10
+      ? `升至羁绊 ${s.bond+1} 立即获 <b>30 圣晶石</b> ${s.bond === 10 ? '(需先喂 1 梦火)' : '(已开上限，冲刺中)'}`
+      : `距离羁绊 10 还差 ${10 - s.bond} 级 (五星升10绊赠羁绊礼装 + 羁绊石)`;
+    return `
+      <tr>
+        <td><input type="checkbox" ${checked} onchange="toggleBondCheck('${s.id}')" style="accent-color:var(--gold-mid);cursor:pointer" /></td>
+        <td style="display:flex;align-items:center;gap:9px">
+          <img src="${s.info.face}" style="width:34px;height:34px;border-radius:3px;border:1px solid var(--gold-mid)" loading="lazy" />
+          <span style="font-weight:600;color:var(--text-main)">${s.info.name}</span>
+        </td>
+        <td style="font-family:var(--font-mono)">★${s.info.rarity} · ${CLASS_CN[s.info.cls]||s.info.cls}</td>
+        <td><span class="mbadge ${s.bond>=10?'pink':'gold'}">Lv.${s.bond}</span></td>
+        <td style="font-family:var(--font-mono);color:var(--text-sub)">${fmt(s.bondExp)}</td>
+        <td style="font-size:12px;color:var(--text-sub)">${tip}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// --- LIVE JSON IMPORT (File Picker + Drag & Drop) ---
+function parseIncomingJson(raw) {
+  const r = raw?.data?.cache?.replaced || raw?.cache?.replaced || {};
+  const u = raw?.data?.cache?.updated || raw?.cache?.updated || {};
+  const ug = (r.userGame && r.userGame[0]) || {};
+  const ul = (u.userLogin && u.userLogin[0]) || (r.userLogin && r.userLogin[0]) || {};
+  const tbl = (r.tblUserGame && r.tblUserGame[0]) || {};
+  if (!ug.userId && !ug.name) throw new Error('未在 JSON 中找到 userGame 字段，请确认是 FGO toplogin 报文');
+
+  const colMap = new Map((r.userSvtCollection || []).map(c => [String(c.svtId), c]));
+  const coinMap = new Map((r.userSvtCoin || []).map(c => [String(c.svtId), Number(c.num || 0)]));
+  const appendUnlockMap = new Map((r.userSvtAppendPassiveSkill || []).map(a => [String(a.svtId), (a.unlockNums || []).map(Number)]));
+  const appendLvMap = new Map();
+  for (const a of (r.userSvtAppendPassiveSkillLv || [])) {
+    const m = {};
+    (a.appendPassiveSkillNums || []).forEach((n, i) => { m[Number(n)] = Number((a.appendPassiveSkillLvs || [])[i] || 1); });
+    appendLvMap.set(String(a.userSvtId), m);
+  }
+  const pawMap = new Map((r.userSvtCommandCard || []).map(p => [String(p.svtId), (p.commandCardParam || [0,0,0,0,0]).map(Number)]));
+  const userCcIdToCodeId = new Map((r.userCommandCode || []).map(uc => [String(uc.id), String(uc.commandCodeId)]));
+  const codeMap = new Map((r.userSvtCommandCode || []).map(sc => [String(sc.svtId), (sc.userCommandCodeIds || [0,0,0,0,0]).map(id => {
+    const n = Number(id);
+    return n <= 0 ? n : (userCcIdToCodeId.get(String(n)) || 0);
+  })]));
+  const grandSet = new Set((r.userSvtGrand || []).map(g => String(g.svtId)));
+
+  const bestSvt = new Map();
+  const mark = (arr, st) => {
+    for (const s of (arr || [])) {
+      const sid = String(s.svtId);
+      if (!SVT_DICT[sid]) continue;
+      const sc = Number(s.lv||0)*1000 + Number(s.treasureDeviceLv1||1)*100 + Number(s.skillLv1||1) + Number(s.skillLv2||1) + Number(s.skillLv3||1);
+      if (!bestSvt.has(sid) || sc > bestSvt.get(sid)._sc) bestSvt.set(sid, { ...s, _sc: sc, _st: st });
+    }
+  };
+  mark(r.userSvt, 0); mark(r.userSvtStorage, 1);
+
+  const servants = [...bestSvt.entries()].map(([sid, s]) => {
+    const col = colMap.get(sid) || {};
+    const unlocked = appendUnlockMap.get(sid) || [];
+    const lvsObj = appendLvMap.get(String(s.id)) || {};
+    const appends = [100, 101, 102, 103, 104].map(num => lvsObj[num] || (unlocked.includes(num) ? 1 : 0));
+    const paws = pawMap.get(sid) || [0,0,0,0,0];
+    const pawSum = paws.reduce((a,b) => a + b, 0);
+    const codes = codeMap.get(sid) || [0,0,0,0,0];
+    const codeCount = codes.filter(c => typeof c === 'string' && c.length > 0).length;
+    return {
+      id: sid, uid: String(s.id), lv: Number(s.lv||1), np: Number(s.treasureDeviceLv1||1),
+      s1: Number(s.skillLv1||1), s2: Number(s.skillLv2||1), s3: Number(s.skillLv3||1),
+      fHp: Number(s.adjustHp||0)*10, fAtk: Number(s.adjustAtk||0)*10, exc: Number(s.exceedCount||0),
+      atk: Number(s.atk||col.maxAtk||0), hp: Number(s.hp||col.maxHp||0),
+      bond: Number(col.friendshipRank||0), bondExp: Number(col.friendship||0),
+      bondExc: Number(col.friendshipExceedCount||0), coins: coinMap.get(sid)||0,
+      appends, paws, pawSum, codes, codeCount, isGrand: grandSet.has(sid)?1:0, storage: s._st,
+      createdAt: Number(s.createdAt||0)
+    };
+  });
+
+  const grands = (r.userSvtGrand || []).map(g => ({
+    graphId: Number(g.grandGraphId), id: String(g.svtId), lv: Number(g.lv||100),
+    np: Number(g.treasureDeviceLv||1), s1: Number(g.skillLv1||10), s2: Number(g.skillLv2||10), s3: Number(g.skillLv3||10),
+    fHp: Number(g.adjustHp||0)*10, fAtk: Number(g.adjustAtk||0)*10, atk: Number(g.atk||0), hp: Number(g.hp||0),
+    bond: Number((colMap.get(String(g.svtId))||{}).friendshipRank||0),
+    appends: (g.appendPassiveSkill||[]).map(a => Number(a.skillLv||1)),
+    paws: (g.commandCardParam||[]).map(Number)
+  })).sort((a,b) => a.graphId - b.graphId);
+
+  const classBoards = (r.userClassBoardSquare || []).map(b => ({
+    id: Number(b.classBoardBaseId), sq: (b.classBoardSquareIds||[]).length, lk: (b.classBoardUnlockSquareIds||[]).length
+  }));
+  const items = (r.userItem || []).filter(it => ITEM_DICT[String(it.itemId)]).map(it => ({ id: String(it.itemId), num: Number(it.num||0) }));
+
+  SNAPSHOT = {
+    master: {
+      name: String(ug.name || 'Master').replace(/^\[[0-9a-fA-F]{6}\]/, ''),
+      uid: String(ug.friendCode || ug.userId || ''), lv: Number(ug.lv||0), exp: Number(ug.exp||0),
+      qp: Number(ug.qp||0), freeStone: Number(ug.freeStone||0), chargeStone: Number(ug.chargeStone||0),
+      stone: Number(ug.stone ?? (Number(ug.freeStone||0) + Number(ug.chargeStone||0))),
+      mana: Number(ug.mana||0), rarePri: Number(ug.rarePri||0), friendPoint: Number(tbl.friendPoint||0),
+      actMax: Number(ug.actMax||150), totalLogin: Number(ul.totalLoginCount||0), seqLogin: Number(ul.seqLoginCount||0),
+      appVer: String(ug.appVer||''), capturedAt: String(raw.captured_at || new Date().toLocaleString('zh-CN')),
+      host: String(raw.host||''), regTime: Number(ug.regtime||0)
+    },
+    servants, grands, classBoards, items
+  };
+  renderAll();
+}
+
+function handleFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      parseIncomingJson(JSON.parse(e.target.result));
+      alert('✦ 迦勒底灵基报文解析成功！页面数据已实时刷新。');
+    } catch (err) {
+      alert('解析失败：' + err.message);
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+document.getElementById('jsonFileInput').addEventListener('change', e => handleFile(e.target.files[0]));
+window.addEventListener('dragover', e => { e.preventDefault(); document.getElementById('dropOverlay').classList.add('show'); });
+window.addEventListener('dragleave', e => { if (e.target.id === 'dropOverlay') document.getElementById('dropOverlay').classList.remove('show'); });
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  document.getElementById('dropOverlay').classList.remove('show');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+
+renderAll();
+
+// Local loopback bridge auto-loader (active only when served via capture/terminal_bridge.py on 127.0.0.1)
+(function initLocalBridgeSync() {
+  if (location.protocol !== 'http:' || (location.hostname !== '127.0.0.1' && location.hostname !== 'localhost')) return;
+  let lastLoadedFile = '';
+  let consecutiveErrors = 0;
+  let pollTimer = null;
+  function showToast(text) {
+    let el = document.getElementById('chaldeaBridgeToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'chaldeaBridgeToast';
+      el.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:9999;padding:10px 16px;border-radius:10px;background:rgba(10,24,48,0.95);border:1px solid #38bdf8;color:#e2f2ff;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,0.45);transition:opacity .35s ease;';
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.style.opacity = '1';
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => { el.style.opacity = '0'; }, 4200);
+  }
+  async function syncLatest(initial) {
+    try {
+      const res = await fetch('/api/latest', { cache: 'no-store' });
+      consecutiveErrors = 0;
+      if (res.status !== 200) return;
+      const fname = res.headers.get('X-Capture-File') || ('capture-' + (res.headers.get('X-Capture-Mtime') || 'latest'));
+      if (fname === lastLoadedFile) return;
+      const data = await res.json();
+      parseIncomingJson(data);
+      lastLoadedFile = fname;
+      showToast((initial ? '✦ 已自动载入最新抓包：' : '✦ 检测到新抓包并已实时刷新：') + fname);
+    } catch (_) {
+      consecutiveErrors += 1;
+      if (consecutiveErrors >= 3 && pollTimer !== null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+  }
+  syncLatest(true);
+  pollTimer = setInterval(() => syncLatest(false), 2500);
+})();
+</script>
+</body>
+</html>

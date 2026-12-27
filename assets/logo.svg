@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#102a56"/>
+      <stop offset="55%" stop-color="#08152c"/>
+      <stop offset="100%" stop-color="#040914"/>
+    </radialGradient>
+
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff2be"/>
+      <stop offset="35%" stop-color="#e8c468"/>
+      <stop offset="70%" stop-color="#c5962b"/>
+      <stop offset="100%" stop-color="#f8df95"/>
+    </linearGradient>
+
+    <linearGradient id="goldSoft" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f5da8c" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#9e7720" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#f5da8c" stop-opacity="0.9"/>
+    </linearGradient>
+
+    <radialGradient id="cyanCore" cx="44%" cy="40%" r="58%">
+      <stop offset="0%" stop-color="#e8fbff"/>
+      <stop offset="28%" stop-color="#62e5ff"/>
+      <stop offset="65%" stop-color="#1a90e2"/>
+      <stop offset="100%" stop-color="#07254d"/>
+    </radialGradient>
+
+    <radialGradient id="ambientGlow" cx="50%" cy="50%" r="46%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#0ea5e9" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+    </radialGradient>
+
+    <filter id="glowStrong" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="14" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="glowSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <clipPath id="appClip">
+      <rect x="40" y="40" width="944" height="944" rx="216" ry="216"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#appClip)">
+    <rect x="40" y="40" width="944" height="944" fill="url(#bgGrad)"/>
+    <circle cx="190" cy="210" r="3" fill="#bfefff" opacity="0.55"/>
+    <circle cx="820" cy="190" r="3.5" fill="#f8df95" opacity="0.65"/>
+    <circle cx="230" cy="810" r="2.5" fill="#8ce4ff" opacity="0.5"/>
+    <circle cx="835" cy="780" r="3" fill="#bfefff" opacity="0.55"/>
+    <circle cx="740" cy="250" r="2" fill="#ffffff" opacity="0.4"/>
+    <circle cx="290" cy="290" r="2" fill="#ffffff" opacity="0.4"/>
+    <circle cx="512" cy="512" r="420" fill="url(#ambientGlow)"/>
+  </g>
+
+  <rect x="44" y="44" width="936" height="936" rx="212" ry="212" fill="none" stroke="url(#goldGrad)" stroke-width="10" opacity="0.85"/>
+  <rect x="64" y="64" width="896" height="896" rx="194" ry="194" fill="none" stroke="#5ce1ff" stroke-width="2.5" opacity="0.25"/>
+
+  <circle cx="512" cy="512" r="356" fill="none" stroke="url(#goldGrad)" stroke-width="14"/>
+  <circle cx="512" cy="512" r="324" fill="none" stroke="url(#goldSoft)" stroke-width="4" stroke-dasharray="18 12"/>
+  <circle cx="512" cy="512" r="282" fill="none" stroke="#5ce1ff" stroke-width="4.5" opacity="0.55" stroke-dasharray="8 16"/>
+
+  <g stroke="url(#goldGrad)" stroke-linecap="round">
+    <line x1="512" y1="132" x2="512" y2="168" stroke-width="10"/>
+    <line x1="512" y1="856" x2="512" y2="892" stroke-width="10"/>
+    <line x1="132" y1="512" x2="168" y2="512" stroke-width="10"/>
+    <line x1="856" y1="512" x2="892" y2="512" stroke-width="10"/>
+    <g opacity="0.78" stroke-width="6">
+      <line x1="512" y1="150" x2="512" y2="174" transform="rotate(30 512 512)"/>
+      <line x1="512" y1="150" x2="512" y2="174" transform="rotate(60 512 512)"/>
+      <line x1="512" y1="150" x2="512" y2="174" transform="rotate(120 512 512)"/>
+      <line x1="512" y1="150" x2="512" y2="174" transform="rotate(150 512 512)"/>
+      <line x1="512" y1="150" x2="512" y2="174" transform="rotate(210 512 512)"/>
+      <line x1="512" y1="150" x2="512" y2="174" transform="rotate(240 512 512)"/>
+      <line x1="512" y1="150" x2="512" y2="174" transform="rotate(300 512 512)"/>
+      <line x1="512" y1="150" x2="512" y2="174" transform="rotate(330 512 512)"/>
+    </g>
+  </g>
+
+  <ellipse cx="512" cy="512" rx="375" ry="138" transform="rotate(-28 512 512)" fill="none" stroke="url(#goldGrad)" stroke-width="11" filter="url(#glowSoft)"/>
+  <ellipse cx="512" cy="512" rx="352" ry="122" transform="rotate(32 512 512)" fill="none" stroke="#5ce1ff" stroke-width="8" opacity="0.82" filter="url(#glowSoft)"/>
+
+  <circle cx="512" cy="512" r="178" fill="url(#cyanCore)" filter="url(#glowStrong)"/>
+  <circle cx="512" cy="512" r="178" fill="none" stroke="#d2f7ff" stroke-width="5" opacity="0.85"/>
+  <ellipse cx="512" cy="512" rx="92" ry="176" fill="none" stroke="#e0f8ff" stroke-width="3" opacity="0.42"/>
+  <ellipse cx="512" cy="512" rx="176" ry="68" fill="none" stroke="#e0f8ff" stroke-width="3" opacity="0.42"/>
+
+  <g filter="url(#glowStrong)">
+    <path d="M512 246 L548 476 L778 512 L548 548 L512 778 L476 548 L246 512 L476 476 Z" fill="#ffffff"/>
+    <path d="M512 296 L536 488 L728 512 L536 536 L512 728 L488 536 L296 512 L488 488 Z" fill="url(#goldGrad)" opacity="0.78"/>
+    <circle cx="512" cy="512" r="34" fill="#ffffff"/>
+  </g>
+
+  <g fill="url(#goldGrad)" filter="url(#glowSoft)">
+    <polygon points="512,118 532,154 512,186 492,154"/>
+    <polygon points="512,906 532,870 512,838 492,870"/>
+    <polygon points="118,512 154,492 186,512 154,532"/>
+    <polygon points="906,512 870,492 838,512 870,532"/>
+  </g>
+
+  <circle cx="806" cy="352" r="16" fill="#fff5cc" filter="url(#glowSoft)"/>
+  <circle cx="218" cy="672" r="13" fill="#8ce8ff" filter="url(#glowSoft)"/>
+</svg>
