@@ -1,0 +1,17 @@
+# 个人抓包数据、本地环境与云盘发布包（切勿提交到 Git 开源仓库）
+capture/output/
+capture/state/
+capture/.venv/
+capture/python-embed/
+capture/ui_settings.json
+capture/adb/*.exe
+capture/adb/*.dll
+dist/
+云盘发布包/
+**/__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db
+*.local.json
+toplogin_*.json
