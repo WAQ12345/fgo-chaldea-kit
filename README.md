@@ -30,18 +30,23 @@
   - **iOS / 局域网模式（社区验证）**：手机连同一 Wi-Fi，按界面 4 步 `mitm.it` 引导配置代理（详见界面指引）。
 - 捕获成功后浏览器自动打开本地离线终端并实时载入数据；点击 **「停止捕获并自动恢复网络」** 即可自动清理代理。
 
-### 2. 已有 `toplogin_*.json` / `.har` 或手机端 PWA 使用
+### 2. 安卓手机抓包一体版 APK（Android 8–17，源码完全开源可审计）
+- 前往右侧 **[Releases](https://github.com/WAQ12345/fgo-chaldea-kit/releases)** 下载 **`chaldea-capture-v1.4.0.apk`**（约 216 KB，零第三方依赖，完整源码位于 [`android/`](./android)）：
+  - **已 Root 安卓手机（Magisk / KernelSU / SukiSU / APatch）**：支持手机单机一键抓包！点击顶部 **「一键抓包」** 后自动生成本机独占 CA 并通过 `tmpfs + nsenter` 热注入系统信任区（免重启、不改 `/system` 分区），仅拦截 FGO 国服域名（日服与其他 App 流量原样直通），自动冷重启拉起本机 FGO 国服，捕获 `toplogin` 后自动白名单脱敏落盘、自动恢复系统网络并直接载入终端。
+  - **未 Root 普通手机**：Android 系统「应用权限」里没有 Root 开关（开启开发者模式 / USB 调试也不等于 Root），不建议为抓包刷机；推荐用上方免费 PC 绿色版 + 免费电脑模拟器导出 JSON 后，在本 APK 或浏览器中点击 **「导入档案」** 离线查看与生成名片长图（也支持接收开源 `ProxyPin` 等工具导出的 `.har` 分享导入）。详见 [`workflows/android-no-pc-vm.md`](./workflows/android-no-pc-vm.md)。
+
+### 3. 已有 `toplogin_*.json` / `.har` 或手机端 PWA 使用
 - 直接下载本仓库 [`terminal/index.html`](./terminal/index.html) 双击打开（默认展示 `Demo Master` 演示账号），支持：
   - **单/多文件拖入或选择**（支持 `.json` 与抓包工具导出的 `.har` 混合导入，同时导入 2 份自动进入成长对比 Diff）；
   - **直接粘贴 JSON / Base64 文本**；
   - **IndexedDB 本地历史持久化** 与 **4 套主题皮肤切换**（白纸阿瓦隆 / 暖白礼装 / 示巴夜空 / 令咒绯红）；
   - **手机端 PWA 安装**（附带 `terminal/manifest.json` + `terminal/sw.js`，部署到静态页或 GitHub Pages 后可直接「添加到主屏幕」）。
-- **安卓零权限离线查看器 APK（可选，Releases 附带 `chaldea-terminal-v1.3.0.apk`）**：
-  - 零联网、零 VPN、零存储权限的纯离线 WebView 查看器，**不包含手机抓包功能**（离线不加载外部头像），适合配合外部抓包工具把 `.har` / `.json` 直接「分享到迦勒底终端」查看。详见 [`workflows/android-no-pc-vm.md`](./workflows/android-no-pc-vm.md)。
 
 ---
 
-## v1.3.0 核心功能一览
+## v1.4.0 核心功能一览
+
+- **安卓 Root 一键只读抓包 APK**：零外部依赖纯 Java X.509 CA + 局部只读 MITM 代理 + 五键防断网代理守卫 + 国服客户端自动识别拉起 + 捕获自动停服恢复网络与终端自动载入。
 
 - **4 套主题皮肤 & 手机竖屏响应式**：白纸阿瓦隆 / 暖白礼装 / 示巴夜空 / 令咒绯红 + 360px 手机端底部导航。
 - **高清图文御主名片 PNG 导出**：纯前端 Canvas 2D 绘制（支持 4 主题、好友码开关、ACE 王牌圆章、9 冠位立绘卡、9 职阶星图进度环、常规助战「从者+礼装」双图叠层卡）。
@@ -65,4 +70,4 @@ node terminal/scripts/build.mjs --sync
 
 ## 开源协议
 
-前端离线终端与元数据构建脚本采用 [MIT License](./LICENSE) 开源。
+前端离线终端、安卓抓包一体版源码与元数据构建脚本采用 [MIT License](./LICENSE) 开源。
