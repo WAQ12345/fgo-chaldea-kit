@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="avalon-light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#eef3fa" id="metaThemeColor" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>CHALDEAS — 迦勒底离线灵基终端 | FGO Chaldea Kit</title>
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='%2308152c' stroke='%23e8c468' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23e8c468' stroke-width='2'/%3E%3Cellipse cx='32' cy='32' rx='23' ry='8' transform='rotate(-28 32 32)' fill='none' stroke='%23e8c468' stroke-width='1.5'/%3E%3Cellipse cx='32' cy='32' rx='21' ry='7' transform='rotate(32 32 32)' fill='none' stroke='%235ce1ff' stroke-width='1.3'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%231a90e2' stroke='%23d2f7ff' stroke-width='1.2'/%3E%3Cpath d='M32 14 L34.5 29.5 L50 32 L34.5 34.5 L32 50 L29.5 34.5 L14 32 L29.5 29.5 Z' fill='%23ffffff'/%3E%3C/svg%3E" />
+<style>
+/*__STYLES__*/
+</style>
+</head>
+<body>
+
+<div class="drop-overlay" id="dropOverlay">
+  <div class="drop-box">
+    <h3>松开鼠标以载入迦勒底登录报文</h3>
+    <p style="margin-top:8px;color:var(--text-sub);font-size:13px">支持拖入单个或多个 toplogin_*.json 文件（拖入 2 份可直接进入成长 Diff 对比）</p>
+  </div>
+</div>
+
+<div class="app-shell">
+  <div class="mast">
+    <button class="wordmark" onclick="switchTab('overview')">        <svg class="chaldea-emblem" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="29" stroke="var(--gold)" stroke-width="1.6"/>
+          <circle cx="32" cy="32" r="23" stroke="var(--cyan)" stroke-width="1.1" stroke-dasharray="3 3"/>
+          <circle cx="32" cy="32" r="11" fill="var(--cyan-dim)" stroke="var(--cyan)" stroke-width="1.5"/>
+          <path d="M32 3 L36 16 L32 13 L28 16 Z M32 61 L36 48 L32 51 L28 48 Z M3 32 L16 28 L13 32 L16 36 Z M61 32 L48 28 L51 32 L48 36 Z" fill="var(--gold)"/>
+          <ellipse cx="32" cy="32" rx="22" ry="9" transform="rotate(-28 32 32)" stroke="var(--gold)" stroke-width="1" opacity="0.75"/>
+        </svg>
+迦勒底终端</button>
+    <select class="select-chaldea" id="historySelect" aria-label="快照历史"><option value="">演示档案</option></select>
+    <button class="btn-chaldea btn-ghost" id="pwaInstallBtn" style="display:none">安装到桌面</button>
+    <button class="btn-chaldea btn-ghost tools" onclick="openModal('toolsModal')">工具与主题</button>
+  </div>
+  <input type="file" id="jsonFileInput" accept=".har,.json,.txt,application/json,text/plain,application/octet-stream" multiple hidden />
+  <header class="hero-header">
+    <div class="hero-top">
+      <div class="starsign" id="mServer">MASTER ARCHIVE</div>
+      <div class="master-title"><h1 class="master-name" id="mName"></h1><span class="master-lv-pill" id="mLv"></span></div>
+      <div class="master-meta" id="mMeta"></div>
+      <div class="hero-actions">
+        <button class="btn-chaldea archive" onclick="openModal('importModal')">导入档案　↗</button>
+        <button class="btn-chaldea portrait" onclick="openMasterCardModal()">御主名片</button>
+      </div>
+    </div>
+    <div class="telemetry-grid" id="telemetryGrid"></div>
+  </header>
+
+  <!-- DESKTOP NAVIGATION TABS -->
+  <nav class="nav-tabs" id="navTabs" role="tablist">
+    <button class="nav-tab active" data-tab="overview" role="tab"><span class="tab-zh">总览</span><span class="tab-en">OVERVIEW</span></button>
+    <button class="nav-tab" data-tab="servants" role="tab"><span class="tab-zh">从者<span class="tab-badge" id="tbServants">—</span></span><span class="tab-en">SERVANTS</span></button>
+    <button class="nav-tab" data-tab="enhancement" role="tab"><span class="tab-zh">追加强化<span class="tab-badge" id="tbEnh">—</span></span><span class="tab-en">ENHANCEMENT</span></button>
+    <button class="nav-tab" data-tab="classboard" role="tab"><span class="tab-zh">职阶星图<span class="tab-badge" id="tbBoards">—</span></span><span class="tab-en">CLASS SCORE</span></button>
+    <button class="nav-tab" data-tab="materials" role="tab"><span class="tab-zh">素材</span><span class="tab-en">VAULT</span></button>
+    <button class="nav-tab" data-tab="planners" role="tab"><span class="tab-zh">战术规划</span><span class="tab-en">PLANNERS</span></button>
+    <button class="nav-tab" data-tab="diff" role="tab"><span class="tab-zh">成长对比<span class="tab-badge" id="tbDiff">0</span></span><span class="tab-en">HISTORY DIFF</span></button>
+    <button class="nav-tab" data-tab="mining" role="tab"><span class="tab-zh">深度分析</span><span class="tab-en">DEEP MINING</span></button>
+  </nav>
+
+  <!-- TAB 1: OVERVIEW -->
+  <section class="tab-panel active" id="tab-overview">
+    <div class="panel" id="raidDynamicPanel" style="display:none">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2 id="raidPanelTitle">🏛 活动柱子战（Raid）各柱刷取统计</h2>
+          <span class="en">EVENT RAID PILLAR BREAKDOWN</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <select class="select-chaldea" id="raidEventSelect" style="padding:4px 8px;font-size:12px;display:none"></select>
+          <span class="pill-tag pill-gold" id="raidStatusTag">活动已结束</span>
+        </div>
+      </div>
+      <div class="kpi-row" id="raidKpis"></div>
+      <div class="raid-grid" id="raidGrid"></div>
+    </div>
+
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>行动建议</h2>
+          <span class="en">TACTICAL DIAGNOSIS</span>
+        </div>
+        <span class="pill-tag pill-gold" id="diagCount">分析完成</span>
+      </div>
+      <div class="insights-grid" id="insightsGrid"></div>
+    </div>
+
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>冠位戴冠殿堂</h2>
+          <span class="en">GRAND SERVANTS</span>
+        </div>
+        <span class="pill-tag pill-green" id="grandStatusTag">—</span>
+      </div>
+      <div class="grand-grid" id="grandGrid"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2>职阶灵基分布</h2>
+            <span class="en">CLASS DISTRIBUTION</span>
+          </div>
+          <span class="pill-tag pill-cyan" id="dexProgressTag">—</span>
+        </div>
+        <div class="bar-chart" id="classChart"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2>羁绊阶梯与练度概览</h2>
+            <span class="en">BOND &amp; MASTERY</span>
+          </div>
+          <span class="pill-tag pill-gold" id="bond10Tag">—</span>
+        </div>
+        <div class="kpi-row" id="masteryKpis"></div>
+        <div class="bar-chart" id="bondChart"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: SERVANTS -->
+  <section class="tab-panel" id="tab-servants">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>从者灵基库</h2>
+          <span class="en">SPIRIT ORIGIN MATRIX (BATCHED LAZY LOAD)</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div class="chip-group" id="svtDensityGroup">
+            <button class="chip active" data-density="spacious" type="button">舒展</button>
+            <button class="chip" data-density="compact" type="button">紧凑</button>
+          </div>
+          <span class="pill-tag pill-cyan" id="svtCountTag">0 位</span>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" class="input-chaldea" id="svtSearch" placeholder="搜索从者中文名 / ID (180ms防抖)..." style="min-width:180px;flex:1" />
+        <select class="select-chaldea" id="svtRarity">
+          <option value="all">全部星级</option>
+          <option value="5">★★★★★ (SSR)</option>
+          <option value="4">★★★★ (SR)</option>
+          <option value="3">★★★ (R)</option>
+          <option value="2">★★ (UC)</option>
+          <option value="1">★ (C)</option>
+          <option value="0">★0</option>
+        </select>
+        <select class="select-chaldea" id="svtClass"><option value="all">全部职阶</option></select>
+        <select class="select-chaldea" id="svtSort">
+          <option value="lv">等级降序</option>
+          <option value="bond">羁绊降序</option>
+          <option value="rarity">星级降序</option>
+          <option value="np">宝具降序</option>
+          <option value="coins">硬币降序</option>
+          <option value="atk">ATK 降序</option>
+        </select>
+      </div>
+
+      <div class="chip-group" id="svtQuickChips" style="margin-bottom:14px">
+        <button class="chip active" data-q="all" type="button">全部</button>
+        <button class="chip" data-q="grand" type="button">冠位</button>
+        <button class="chip" data-q="grailed" type="button">已喂圣杯</button>
+        <button class="chip" data-q="s310" type="button">已 310</button>
+        <button class="chip" data-q="ssrNot310" type="button">未310五星</button>
+        <button class="chip" data-q="fou2000" type="button">2000芙芙</button>
+        <button class="chip" data-q="bond10" type="button">羁绊10+</button>
+        <button class="chip" data-q="bondFarm" type="button">羁绊6~9</button>
+        <button class="chip" data-q="coin300" type="button">硬币≥300</button>
+        <button class="chip" data-q="hasAppend" type="button">已开追加</button>
+        <button class="chip" data-q="hasPaw" type="button">指令卡强化</button>
+        <button class="chip" data-q="hasCode" type="button">已刻印纹章</button>
+      </div>
+
+      <div class="svt-grid" id="svtGrid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: ENHANCEMENT -->
+  <section class="tab-panel" id="tab-enhancement">
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>深度强化总览：追加技能 · 兽之足迹 · 指令纹章</h2>
+          <span class="en">APPEND / FOU PAW / COMMAND CODE</span>
+        </div>
+        <span class="pill-tag pill-gold" id="enhSummaryTag">—</span>
+      </div>
+      <div class="kpi-row" id="enhKpis"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>指令卡强化 (兽之足迹) 与 刻印指令纹章</h2>
+          <span class="en">COMMAND CARDS &amp; ENGRAVED CODES</span>
+        </div>
+        <div class="chip-group" id="cmdCardFilter">
+          <button class="chip active" data-cf="all" type="button">全部</button>
+          <button class="chip" data-cf="paw" type="button">仅足迹</button>
+          <button class="chip" data-cf="code" type="button">仅纹章</button>
+        </div>
+      </div>
+      <div class="enh-svt-list" id="cmdCardList"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>追加技能 (Append Skills) 全览矩阵</h2>
+          <span class="en">APPEND PASSIVE MATRIX</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="text" class="input-chaldea" id="appendSearch" placeholder="搜索已开追加从者..." style="width:180px;padding:6px 10px" />
+          <select class="select-chaldea" id="appendSlotFilter" style="padding:6px 10px">
+            <option value="all">全部槽位</option>
+            <option value="0">追1 (追击)</option>
+            <option value="1">追2 (装填)</option>
+            <option value="2">追3 (适性)</option>
+            <option value="3">追4 (特击)</option>
+            <option value="4">追5 (减CD)</option>
+          </select>
+        </div>
+      </div>
+      <div class="append-grid" id="appendGrid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: CLASS SCORE & SVG CONSTELLATION -->
+  <section class="tab-panel" id="tab-classboard">
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>星图核心资源储备</h2>
+          <span class="en">STAR SCORE RESOURCES</span>
+        </div>
+      </div>
+      <div class="kpi-row" id="csResourceKpis"></div>
+    </div>
+
+    <div class="panel gold-frame" id="csConstellationPanel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2 id="csConstellationTitle">星图星座交互视图 &amp; 漏点精准定位</h2>
+          <span class="en">CONSTELLATION PINPOINT (CLICK ANY BOARD BELOW)</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <select class="select-chaldea" id="csBoardSelect" style="padding:5px 10px"></select>
+          <span class="pill-tag pill-red" id="csMissingTag">漏点 0 格</span>
+        </div>
+      </div>
+      <div class="constellation-wrap">
+        <div class="constellation-svg-box">
+          <svg class="constellation-svg" id="csConstellationSvg" viewBox="0 0 800 500"></svg>
+          <div id="csNodeTooltip" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);font-size:12px;color:var(--text-sub)">
+            点击或悬停星座节点查看具体名称、效果与所需星光之砂/火炬
+          </div>
+        </div>
+        <div>
+          <div class="kpi-row" id="csMissingCostKpis" style="margin-bottom:10px"></div>
+          <div class="missing-list-box" id="csMissingList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>九大基础职阶星图进度</h2>
+          <span class="en">CLASS SCORE PROGRESS</span>
+        </div>
+        <span class="pill-tag pill-cyan" id="csTotalTag">—</span>
+      </div>
+      <div class="cs-grid" id="baseCsGrid"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>九大冠位星图进度</h2>
+          <span class="en">GRAND SCORE PROGRESS</span>
+        </div>
+        <span class="pill-tag pill-green" id="gsTotalTag">—</span>
+      </div>
+      <div class="cs-grid" id="grandCsGrid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: MATERIALS -->
+  <section class="tab-panel" id="tab-materials">
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>体力果实储备与无限池战力估算</h2>
+          <span class="en">AP &amp; LOTTERY CAPACITY</span>
+        </div>
+      </div>
+      <div class="kpi-row" id="apKpis"></div>
+      <div class="lotto-sim-bar">
+        <span style="color:var(--gold-bright);font-weight:700">🎯 无限池试算</span>
+        <label style="display:flex;align-items:center;gap:6px;color:var(--text-sub)">
+          目标池数
+          <input type="number" class="input-chaldea" id="lottoTargetBoxes" value="100" min="1" max="2000" style="width:82px;padding:5px 8px" oninput="renderMaterials()" />
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;color:var(--text-sub)">
+          单池AP
+          <input type="number" class="input-chaldea" id="lottoApPerBox" value="128" min="60" max="300" style="width:74px;padding:5px 8px" oninput="renderMaterials()" />
+        </label>
+        <span id="lottoSimResult" style="font-family:var(--font-mono)"></span>
+      </div>
+    </div>
+
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>自定义素材缺口规划台</h2>
+          <span class="en">MATERIAL TARGET PLANNER</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="mat-mini-btn gold" type="button" onclick="importLowMatsToPlan()">一键导入告急素材</button>
+          <button class="mat-mini-btn danger" type="button" onclick="clearMatPlan()">清空规划</button>
+        </div>
+      </div>
+      <div class="kpi-row" id="matPlanKpis"></div>
+      <div class="mat-plan-controls">
+        <select class="select-chaldea" id="matPlanSelect" style="min-width:200px;flex:1"></select>
+        <input type="number" class="input-chaldea" id="matPlanQty" value="72" min="1" max="9999" style="width:92px" />
+        <div class="chip-group" id="matPlanPresets">
+          <button class="chip" type="button" onclick="setMatPlanPreset(18, this)">18</button>
+          <button class="chip" type="button" onclick="setMatPlanPreset(36, this)">36</button>
+          <button class="chip active" type="button" onclick="setMatPlanPreset(72, this)">72</button>
+          <button class="chip" type="button" onclick="setMatPlanPreset(144, this)">144</button>
+        </div>
+        <button class="btn-chaldea btn-sm" type="button" onclick="addSelectedMatToPlan()">+ 加入规划</button>
+      </div>
+      <div class="mat-plan-list" id="matPlanList"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>稀有养成道具库存</h2>
+          <span class="en">RARE ASSETS</span>
+        </div>
+      </div>
+      <div class="mat-grid" id="rareMatGrid"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>常规素材库存雷达 (铜/银/金)</h2>
+          <span class="en">MATERIAL SHORTAGE RADAR</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-sub)">
+            安全线 <input type="number" class="input-chaldea" id="matSafeLine" value="200" min="20" max="2000" step="20" style="width:74px;padding:5px 8px" />
+          </label>
+          <input type="text" class="input-chaldea" id="matSearch" placeholder="搜索素材名..." style="width:150px;padding:5px 10px" />
+          <select class="select-chaldea" id="matSort" style="padding:5px 10px">
+            <option value="asc">缺口优先</option>
+            <option value="desc">库存降序</option>
+          </select>
+        </div>
+      </div>
+      <div class="chip-group" id="matFilterChips" style="margin-bottom:14px">
+        <button class="chip active" data-mf="all" type="button">全部</button>
+        <button class="chip" data-mf="low" type="button">🔴 告急</button>
+        <button class="chip" data-mf="mid" type="button">🟠 偏低</button>
+        <button class="chip" data-mf="ok" type="button">🟢 充裕</button>
+        <button class="chip" data-mf="planned" type="button">⭐ 已规划</button>
+      </div>
+      <div class="mat-grid" id="normalMatGrid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 6: PLANNERS & LIGHT CLAIRVOYANCE -->
+  <section class="tab-panel" id="tab-planners">
+    <!-- Light Clairvoyance -->
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>🔮 养成缺口预估</h2>
+          <span class="en">LIGHT CLAIRVOYANCE TARGET QUEUE</span>
+        </div>
+        <span class="pill-tag pill-violet" id="clairvoyanceCountTag">0 / 5 骑</span>
+      </div>
+      <div class="filter-bar">
+        <input type="text" class="input-chaldea" id="cvSearch" placeholder="搜索未来目标从者名 (如 阿尔托莉雅 / 库库尔坎 / 摩根)..." style="flex:1;min-width:200px" />
+        <select class="select-chaldea" id="cvSelect" style="min-width:200px"></select>
+        <select class="select-chaldea" id="cvPlanPreset">
+          <option value="310">常规 310 (Lv.90 · 10/10/10)</option>
+          <option value="100_310">爱用百级 (Lv.100 · 310 · 1追)</option>
+          <option value="120_full">完全体 (Lv.120 · 310 · 2追)</option>
+        </select>
+        <button class="btn-chaldea btn-cyan btn-sm" type="button" onclick="addClairvoyanceTarget()">+ 加入未来视</button>
+      </div>
+      <div class="kpi-row" id="cvSummaryKpis"></div>
+      <div id="cvQueueArea"></div>
+    </div>
+
+    <!-- Exact 330-Pity Gacha Prob Analyzer -->
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>抽卡试算</h2>
+          <span class="en">EXACT 330-PITY GACHA PROBABILITY</span>
+        </div>
+        <span class="pill-tag pill-gold" id="probModeTag">精确马尔可夫 DP</span>
+      </div>
+      <div id="manualStock" class="stock-row">
+        <label>圣晶石<input id="manualStone" class="input-chaldea" inputmode="numeric" type="number" min="0" placeholder="0"></label>
+        <label>呼符<input id="manualTicket" class="input-chaldea" inputmode="numeric" type="number" min="0" placeholder="0"></label>
+        <button class="btn-chaldea" onclick="useManualStock()">手动试算</button>
+      </div>
+      <p id="manualHint" role="status"></p>
+      <div class="toggle-row">
+        <label class="toggle-pill"><input type="checkbox" id="use11Bonus" checked onchange="refreshStockMode()" /> 启用 11连赠送折算</label>
+        <label class="toggle-pill"><input type="checkbox" id="repeatPity" checked onchange="renderProbAnalyzer()" /> 9周年规则：每330抽重复保底</label>
+        <button class="preset-btn" type="button" onclick="resetSimPullsToStock()">↺ 重置为当前库存</button>
+      </div>
+      <div class="form-group" style="margin-bottom:14px">
+        <label>模拟投入抽数 <b id="simPullsLabel">—</b></label>
+        <input type="range" id="simPullsRange" min="0" max="1500" step="1" value="330" oninput="renderProbAnalyzer()" />
+      </div>
+      <div class="kpi-row" id="probSummaryKpis"></div>
+      <div class="prob-grid" id="probBarsGrid"></div>
+    </div>
+
+    <!-- Grail & Lv.120 Queue -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>圣杯 / Lv.120 多从者养成队列规划</h2>
+          <span class="en">GRAIL &amp; LV.120 QUEUE PLANNER</span>
+        </div>
+        <span class="pill-tag pill-cyan" id="grailStockTag">—</span>
+      </div>
+      <div class="planner-box">
+        <div>
+          <div class="form-group">
+            <label>选择已持有从者</label>
+            <select class="select-chaldea" id="grailSvtSelect" style="width:100%" onchange="renderGrailPlanner()"></select>
+          </div>
+          <div class="form-group">
+            <label>目标等级</label>
+            <select class="select-chaldea" id="grailTargetLv" style="width:100%" onchange="renderGrailPlanner()">
+              <option value="100">Lv. 100</option>
+              <option value="110">Lv. 110</option>
+              <option value="120" selected>Lv. 120</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>额外开启被动数 (120币/个) <b id="gAppendVal">1 个</b></label>
+            <input type="range" id="gAppendCount" min="0" max="5" step="1" value="1" oninput="renderGrailPlanner()" />
+          </div>
+          <button class="btn-chaldea btn-cyan" style="width:100%;justify-content:center" type="button" onclick="addGrailQueue()">+ 加入 120 级队列</button>
+        </div>
+        <div>
+          <div id="grailResultArea"></div>
+          <div id="grailQueueArea" style="margin-top:14px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 310 & Class Score Action Plan -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>溢流 QP 消化：未 310 五星 &amp; 星图补全路线</h2>
+          <span class="en">310 &amp; CLASS SCORE ACTION PLAN</span>
+        </div>
+        <span class="pill-tag pill-green" id="loreActionTag">—</span>
+      </div>
+      <div class="grid-2">
+        <div>
+          <div style="font-size:12.5px;color:var(--gold-bright);font-weight:700;margin-bottom:8px">待补 310 的五星从者</div>
+          <div class="checklist-grid" id="ssrNot310Grid"></div>
+        </div>
+        <div>
+          <div style="font-size:12.5px;color:var(--cyan-bright);font-weight:700;margin-bottom:8px">职阶星图收尾优先级</div>
+          <table class="chaldea-table">
+            <thead><tr><th>职阶星图</th><th>剩余节点</th><th>星冠结晶</th><th>优先级</th></tr></thead>
+            <tbody id="csRoadmapBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bond SQ Mining -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>羁绊挖石与梦火规划队列</h2>
+          <span class="en">BOND SQ MINING QUEUE</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div class="chip-group" id="bondQueueFilter">
+            <button class="chip active" data-bf="high" type="button">羁绊10~14 (冲30石)</button>
+            <button class="chip" data-bf="mid" type="button">羁绊6~9 (冲10绊)</button>
+          </div>
+          <span class="pill-tag pill-gold" id="bondSyncTag">已勾选 0 项</span>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="chaldea-table">
+          <thead><tr><th style="width:42px">规划</th><th>从者</th><th>星级/职阶</th><th>羁绊</th><th>累计羁绊</th><th>建议</th></tr></thead>
+          <tbody id="bondMiningBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 7: HISTORICAL SNAPSHOT DIFF -->
+  <section class="tab-panel" id="tab-diff">
+    <div class="panel gold-frame">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>成长对比</h2>
+          <span class="en">BOX GROWTH &amp; LOTTERY DELTA ANALYZER</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input type="file" id="diffFilesInput" accept=".json,.har,application/json,application/octet-stream" multiple style="display:none" />
+          <button class="btn-chaldea btn-cyan btn-sm" type="button" onclick="document.getElementById('diffFilesInput').click()">📂 选取两份 JSON 对比</button>
+        </div>
+      </div>
+      <div class="diff-controls">
+        <label style="font-size:12px;color:var(--text-sub)">旧快照 (Baseline):
+          <select class="select-chaldea" id="diffOldSelect" style="margin-left:6px;min-width:210px" onchange="renderDiffView()"></select>
+        </label>
+        <span style="font-weight:800;color:var(--gold)">→</span>
+        <label style="font-size:12px;color:var(--text-sub)">新快照 (Target):
+          <select class="select-chaldea" id="diffNewSelect" style="margin-left:6px;min-width:210px" onchange="renderDiffView()"></select>
+        </label>
+      </div>
+      <div id="diffContentArea"></div>
+    </div>
+  </section>
+
+  <!-- TAB 8: DEEP TOPLOGIN MINING -->
+  <section class="tab-panel" id="tab-mining">
+    <div class="grid-2">
+      <div class="panel gold-frame">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2>未完成关卡</h2>
+            <span class="en">QUEST MINE RADAR</span>
+          </div>
+          <span class="pill-tag pill-gold" id="mineRadarTag">—</span>
+        </div>
+        <div class="kpi-row" id="mineRadarKpis"></div>
+        <div id="mineRadarNote" style="font-size:12px;color:var(--text-sub)"></div>
+      </div>
+
+      <div class="panel gold-frame">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2>🎁 礼物箱囤石与防过期预警</h2>
+            <span class="en">PRESENT BOX &amp; EXPIRY ALERT</span>
+          </div>
+          <span class="pill-tag pill-cyan" id="presentBoxTag">—</span>
+        </div>
+        <div class="kpi-row" id="presentBoxKpis"></div>
+        <div id="presentBoxList" style="max-height:190px;overflow-y:auto"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>🃏 满破概念礼装</h2>
+          <span class="en">MLB CRAFT ESSENCES</span>
+        </div>
+        <span class="pill-tag pill-gold" id="coreCeTag">—</span>
+      </div>
+      <div class="filter-bar" style="margin-bottom:12px">
+        <input type="text" class="input-chaldea" id="ceSearch" placeholder="搜索礼装名称..." style="min-width:160px;flex:1" />
+        <div class="chip-group" id="ceFilterGroup">
+          <button class="chip active" data-ce-filter="all" type="button">全部满破</button>
+          <button class="chip" data-ce-filter="5" type="button">5★ 满破</button>
+          <button class="chip" data-ce-filter="lv100" type="button">Lv.100</button>
+          <button class="chip" data-ce-filter="bond" type="button">羁绊礼装</button>
+        </div>
+      </div>
+      <div class="ce-grid" id="coreCeGrid"></div>
+      <div id="ceMoreWrap" style="text-align:center;margin-top:12px"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>🔍 指令纹章去向反查</h2>
+          <span class="en">COMMAND CODE REVERSE-LOOKUP</span>
+        </div>
+        <input type="text" class="input-chaldea" id="ccLookupSearch" placeholder="输入纹章名或从者名反查..." style="width:220px;padding:5px 10px" oninput="renderMining()" />
+      </div>
+      <div style="overflow-x:auto">
+        <table class="chaldea-table">
+          <thead><tr><th>指令纹章</th><th>刻印从者</th><th>卡槽位置</th><th>从者等级</th></tr></thead>
+          <tbody id="ccLookupBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2>🧥 御主魔术礼装满级进度</h2>
+            <span class="en">MYSTIC CODES (userEquip)</span>
+          </div>
+          <span class="pill-tag pill-green" id="mysticCodeTag">—</span>
+        </div>
+        <div class="ce-grid" id="mysticCodeGrid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2>🤝 助战编成预览 (可附于名片底部)</h2>
+            <span class="en">SUPPORT SETUP PREVIEW</span>
+          </div>
+          <select class="select-chaldea" id="supportDeckSelect" style="padding:4px 8px;font-size:12px" onchange="renderMining()"></select>
+        </div>
+        <div class="support-grid" id="supportSetupGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer-note">
+    CHALDEAS SPIRIT ORIGIN TERMINAL // 非官方开源工具 (MIT) · 100% 本地离线解析 + IndexedDB 持久化 · 绝不上传任何账号凭据 // 支持拖拽、粘贴 JSON/Base64 及本地抓包桥接自动刷新
+  </footer>
+</div>
+
+<!-- MOBILE FIXED BOTTOM NAV BAR -->
+<nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="移动端主导航">
+  <button class="mb-nav-btn active" data-tab="overview" type="button"><span class="mb-ico">✦</span><span>总览</span></button>
+  <button class="mb-nav-btn" data-tab="servants" type="button"><span class="mb-ico">⚔</span><span>灵基</span></button>
+  <button class="mb-nav-btn" data-tab="classboard" type="button"><span class="mb-ico">✶</span><span>星图</span></button>
+  <button class="mb-nav-btn" data-tab="materials" type="button"><span class="mb-ico">◈</span><span>素材</span></button>
+  <button class="mb-nav-btn" id="moreNav" onclick="openModal('moreModal')" type="button"><span class="mb-ico">···</span><span>更多</span></button>
+</nav>
+
+<div class="modal-backdrop" id="importModal" role="dialog" aria-modal="true" aria-label="导入档案">
+  <div class="modal-dialog toolbox"><div class="modal-head"><h3>导入档案</h3><button class="modal-close" onclick="closeModal('importModal')">关闭</button></div>
+  <p>只读取你自己的数据。选择 JSON 或含响应正文的 HAR，自动查找最后一份有效的御主资料。多选可对比成长。</p>
+<div class="toolgrid"><button class="btn-chaldea btn-cyan" onclick="document.getElementById('jsonFileInput').click()">选择本机文件</button>
+<button class="btn-chaldea" onclick="closeModal('importModal');openPasteModal()">粘贴响应正文</button></div>
+<p>只有手机？可直接导入已导出的响应正文或文件。没有档案也可以手动输入库存。终端不会读取其他应用的加密流量。</p>
+<button class="btn-chaldea btn-ghost" style="margin-top:12px" onclick="closeModal('importModal');switchTab('planners');document.getElementById('manualStock').scrollIntoView({block:'center'})">没有档案？手动试算抽数</button>
+<small>原始网络记录可能含登录信息，请勿转发。档案保存在本机，可在工具中清除。</small>
+  </div>
+</div>
+<div class="modal-backdrop" id="toolsModal" role="dialog" aria-modal="true" aria-label="工具与主题">
+  <div class="modal-dialog toolbox"><div class="modal-head"><h3>工具与主题</h3><button class="modal-close" onclick="closeModal('toolsModal')">关闭</button></div>
+      <div class="theme-switcher" id="themeSwitcher" role="group" aria-label="主题切换">
+      <button class="theme-btn" data-theme-id="avalon-light" type="button"><span class="theme-dot" style="background:#eef3fa;border-color:#b47d1e"></span>白纸阿瓦隆</button>
+      <button class="theme-btn" data-theme-id="ivory-warm" type="button"><span class="theme-dot" style="background:#f4efe6;border-color:#a86f15"></span>暖白礼装</button>
+      <button class="theme-btn" data-theme-id="sheba-dark" type="button"><span class="theme-dot" style="background:#050b18;border-color:#38bdf8"></span>示巴夜空</button>
+      <button class="theme-btn" data-theme-id="crimson-alter" type="button"><span class="theme-dot" style="background:#100912;border-color:#f43f5e"></span>令咒绯红</button>
+    </div>
+<div class="toolgrid">
+<button class="btn-chaldea" onclick="closeModal('toolsModal');openModal('importModal')">导入档案</button>
+<button class="btn-chaldea" onclick="closeModal('toolsModal');openMasterCardModal()">御主名片</button>
+<button class="btn-chaldea" onclick="exportDesensitizedJson()">精简 JSON</button>
+<button class="btn-chaldea" onclick="exportChaldeaJson()">Chaldea 格式</button>
+<button class="btn-chaldea btn-ghost" onclick="clearHistory()">清除快照历史</button></div>
+<p>导出仍含好友码和游戏资料，仅供自己使用。</p>
+  </div>
+</div>
+<div class="modal-backdrop" id="moreModal" role="dialog" aria-modal="true" aria-label="更多功能">
+  <div class="modal-dialog toolbox"><div class="modal-head"><h3>更多功能</h3><button class="modal-close" onclick="closeModal('moreModal')">关闭</button></div>
+  <div class="toolgrid"><button class="btn-chaldea" onclick="closeModal('moreModal');switchTab('planners')">战术规划</button><button class="btn-chaldea" onclick="closeModal('moreModal');switchTab('diff')">成长对比</button><button class="btn-chaldea" onclick="closeModal('moreModal');switchTab('enhancement')">追加与指令卡</button><button class="btn-chaldea" onclick="closeModal('moreModal');switchTab('mining')">深度分析</button></div>
+  </div>
+</div>
+<!-- MODAL 1: PASTE TOPLOGIN JSON / BASE64 -->
+<div class="modal-backdrop" id="pasteModal">
+  <div class="modal-dialog">
+    <div class="modal-head">
+      <h3 style="font-family:var(--font-serif)">📋 粘贴 toplogin 文本导入 (JSON / Base64)</h3>
+      <button class="modal-close" type="button" onclick="closeModal('pasteModal')">✕ 关闭</button>
+    </div>
+    <p style="font-size:12.5px;color:var(--text-sub);margin-bottom:10px">
+      支持直接粘贴完整 <code>toplogin_*.json</code>、原始 <code>cache.replaced</code> JSON，或从手机抓包工具复制的 Base64 / URL-encoded 响应体。数据仅保存在本机浏览器的 IndexedDB。
+    </p>
+    <textarea class="textarea-chaldea" id="pasteInputArea" rows="9" style="width:100%;font-family:var(--font-mono);font-size:12px" placeholder='在此粘贴 {"data":{"cache":{"replaced":...}}} 或 Base64 文本...'></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px">
+      <button class="btn-chaldea btn-ghost" type="button" onclick="closeModal('pasteModal')">取消</button>
+      <button class="btn-chaldea btn-cyan" type="button" onclick="submitPasteImport()">✦ 立即解析并保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: MASTER CARD PNG EXPORT -->
+<div class="modal-backdrop" id="masterCardModal">
+  <div class="modal-dialog" style="max-width:860px">
+    <div class="modal-head">
+      <h3 style="font-family:var(--font-serif)">御主名片</h3>
+      <button class="modal-close" type="button" onclick="closeModal('masterCardModal')">✕ 关闭</button>
+    </div>
+    <div class="toggle-row" style="margin-bottom:10px">
+      <label class="toggle-pill"><input type="checkbox" id="cardShowFriendCode" onchange="renderMasterCardPreview()" /> 展示 9 位好友码 (方便扩列)</label>
+      <label class="toggle-pill"><input type="checkbox" id="cardShowSupport" checked onchange="renderMasterCardPreview()" /> 底部附带助战编成预览</label>
+      <label style="font-size:12.5px;color:var(--text-sub)">名片风格：
+        <select class="select-chaldea" id="cardThemeSelect" style="padding:4px 8px" onchange="renderMasterCardPreview()">
+          <option value="avalon-light">白纸阿瓦隆 · 明亮白金</option>
+          <option value="ivory-warm">暖白礼装 · 羊皮纸金</option>
+          <option value="sheba-dark">示巴夜空 · 经典蓝金</option>
+          <option value="crimson-alter">令咒绯红 · 异闻带黑金</option>
+        </select>
+      </label>
+    </div>
+    <canvas id="masterCardCanvas" class="card-canvas-preview" width="1200" height="1480"></canvas>
+    <div style="display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn-chaldea btn-ghost" type="button" onclick="closeModal('masterCardModal')">关闭</button>
+      <button class="btn-chaldea btn-cyan" type="button" onclick="downloadMasterCardPng()">⬇ 保存高清 PNG 名片</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-banner" id="toastBanner"></div>
+
+<script>
+/*__DATA__*/
+/*__SCRIPTS__*/
+</script>
+</body>
+</html>

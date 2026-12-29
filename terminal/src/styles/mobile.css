@@ -1,0 +1,103 @@
+/* ==================== RESPONSIVE & MOBILE PORTRAIT (360px - 768px) ==================== */
+@media (max-width: 1100px) {
+  .telemetry-grid { grid-template-columns: repeat(3, 1fr); }
+  .grid-2, .constellation-wrap, .planner-box { grid-template-columns: 1fr; }
+  .enh-row { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+  .app-shell {
+    padding: 10px 10px 84px;
+  }
+  .top-utility-bar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .theme-btn { padding: 5px 8px; font-size: 11px; }
+  .hero-header { padding: 14px 12px; border-radius: 12px; }
+  .hero-top { gap: 10px; margin-bottom: 12px; }
+  .chaldea-emblem { width: 42px; height: 42px; }
+  .master-name { font-size: 19px; }
+  .hero-actions { width: 100%; }
+  .hero-actions .btn-chaldea {
+    flex: 1 1 calc(50% - 6px);
+    justify-content: center;
+    padding: 9px 8px;
+    font-size: 12px;
+    min-height: 40px;
+  }
+
+  /* 2x2 KPI Grid on Mobile */
+  .telemetry-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tele-card { padding: 10px; }
+  .tele-val { font-size: 16.5px; }
+
+  /* Hide desktop horizontal tab strip, show fixed bottom tab bar */
+  .nav-tabs { display: none; }
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    background: var(--bg-bar);
+    border-top: 1px solid var(--border-gold);
+    backdrop-filter: blur(14px);
+    padding: 4px 2px calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+  .mb-nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 48px;
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 2px;
+  }
+  .mb-nav-btn .mb-ico { font-size: 16px; line-height: 1; }
+  .mb-nav-btn.active { color: var(--gold-bright); font-weight: 800; }
+
+  .panel { padding: 13px 12px; border-radius: 10px; }
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi-box .v { font-size: 16px; }
+
+  /* 2-column Servant Cards on 360px-430px */
+  .svt-grid, .svt-grid.compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .svt-card { padding: 8px; gap: 6px; }
+  .avatar-wrap, .svt-avatar { width: 40px; height: 40px; }
+  .svt-name { font-size: 12px; }
+  .svt-lv { font-size: 11px; }
+  .svt-stats-row { grid-template-columns: repeat(2, 1fr); gap: 4px; }
+  .svt-stat-cell { padding: 3px; }
+  .svt-stat-cell .v { font-size: 10.5px; }
+
+  .grand-grid, .mat-grid, .mat-plan-list, .cs-grid, .ce-grid, .support-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .insights-grid { grid-template-columns: 1fr; }
+  .cc-5grid { grid-template-columns: repeat(2, 1fr); }
+  .prob-grid { grid-template-columns: repeat(3, 1fr); }
+  .bar-row { grid-template-columns: 64px 1fr 34px; gap: 6px; font-size: 11px; }
+  .toast-banner { left: 12px; right: 12px; bottom: 72px; text-align: center; }
+  .modal-dialog { padding: 14px; }
+}
+
+@media (max-width: 400px) {
+  .grand-grid, .cs-grid, .ce-grid { grid-template-columns: 1fr; }
+  .svt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+}

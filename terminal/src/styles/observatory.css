@@ -1,0 +1,97 @@
+/* Pure vector CHALDEAS astrolabe observatory hero (zero external raster bloat). */
+:root {
+  --scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 320' preserveAspectRatio='xMaxYMid slice'%3E%3Cdefs%3E%3CradialGradient id='g' cx='78%25' cy='50%25' r='44%25'%3E%3Cstop offset='0%25' stop-color='%2338bdf8' stop-opacity='0.34'/%3E%3Cstop offset='45%25' stop-color='%231d4ed8' stop-opacity='0.14'/%3E%3Cstop offset='100%25' stop-color='%23050d24' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='core' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23e0f7ff' stop-opacity='0.95'/%3E%3Cstop offset='45%25' stop-color='%2338bdf8' stop-opacity='0.72'/%3E%3Cstop offset='100%25' stop-color='%230b2c66' stop-opacity='0.1'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1200' height='320' fill='url(%23g)'/%3E%3Cg transform='translate(940 160)' fill='none'%3E%3Ccircle r='210' stroke='%23e8c468' stroke-opacity='0.22' stroke-width='1.2'/%3E%3Ccircle r='168' stroke='%235ce1ff' stroke-opacity='0.28' stroke-width='1.2' stroke-dasharray='4 6'/%3E%3Ccircle r='126' stroke='%23e8c468' stroke-opacity='0.45' stroke-width='1.5'/%3E%3Ccircle r='86' stroke='%235ce1ff' stroke-opacity='0.35' stroke-width='1' stroke-dasharray='2 5'/%3E%3Cellipse rx='198' ry='62' transform='rotate(-22)' stroke='%23f5da8c' stroke-opacity='0.52' stroke-width='1.4'/%3E%3Cellipse rx='182' ry='54' transform='rotate(28)' stroke='%235ce1ff' stroke-opacity='0.42' stroke-width='1.2'/%3E%3Cline x1='-230' y1='0' x2='230' y2='0' stroke='%23e8c468' stroke-opacity='0.18'/%3E%3Cline x1='0' y1='-150' x2='0' y2='150' stroke='%23e8c468' stroke-opacity='0.18'/%3E%3Ccircle r='48' fill='url(%23core)' stroke='%23d2f7ff' stroke-opacity='0.65' stroke-width='1.2'/%3E%3Cpath d='M0-74 L6-6 L74 0 L6 6 L0 74 L-6 6 L-74 0 L-6-6Z' fill='%23ffffff' fill-opacity='0.88'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='0.55'%3E%3Ccircle cx='120' cy='58' r='1.4'/%3E%3Ccircle cx='280' cy='38' r='1.1'/%3E%3Ccircle cx='440' cy='84' r='1.6'/%3E%3Ccircle cx='610' cy='46' r='1.2'/%3E%3Ccircle cx='715' cy='248' r='1.5'/%3E%3Ccircle cx='520' cy='268' r='1.1'/%3E%3Ccircle cx='1135' cy='62' r='1.6'/%3E%3Ccircle cx='1090' cy='258' r='1.3'/%3E%3C/g%3E%3C/svg%3E");
+}
+body { background-image:none; }
+.app-shell { max-width:1312px; padding:0 28px 64px; }
+.mast,.wordmark { display:flex; align-items:center; }
+.mast { height:76px; gap:12px; }
+.wordmark { background:none; border:0; color:var(--text-main); font:bold 21px var(--font-serif); letter-spacing:2px; margin-right:auto; cursor:pointer; }
+.wordmark svg { width:38px; height:38px; margin-right:9px; }
+.mast select { width:auto;max-width:250px; }
+.mast select,.mast .btn-chaldea { min-height:40px; font-size:13px; }
+.hero-header { background:none; border:none; padding:0; box-shadow:none; margin:0; backdrop-filter:none; }
+.hero-top {
+  display:block; padding: 34px 4%; border-radius:18px; overflow:hidden;
+  background: var(--scene) right center/cover no-repeat, linear-gradient(125deg, #071530 0%, #0d234a 52%, #133563 100%);
+  border: 1px solid rgba(232,196,104,0.34);
+  color:#fff; margin:0; box-shadow:0 10px 28px #1425551a;
+}
+[data-theme="crimson-alter"] .hero-top {
+  background: var(--scene) right center/cover no-repeat, linear-gradient(125deg, #1b0b1f 0%, #2c122e 55%, #421833 100%);
+  border-color: rgba(244,63,94,0.42);
+}
+.starsign { font:bold 12px var(--font-mono); letter-spacing:2.5px; color:#f8d697; }
+.master-title { margin:10px 0 2px; gap:14px; }
+.master-name { color:white; font:bold 40px/1.25 var(--font-serif); max-width:52%;overflow-wrap:anywhere; }
+.master-lv-pill { color:#ffe6ae;border-color:#ffdea666;background:#21345e92; }
+.master-meta { color:#d7e6ff;font-size:14px;margin-top:8px; }
+.hero-actions { justify-content:flex-start; margin-top:26px; }
+.hero-actions .btn-chaldea { border-radius:8px; padding:0 23px;min-height:44px;font-size:14px; }
+.hero-actions .archive { color:#172645;background:#ffe4a6;border:1px solid #ffe7bc; }
+.hero-actions .portrait { background:#0f2045a3; color:#fff;border:1px solid #eaf4ff71; }
+.telemetry-grid { margin:18px 0 10px; border-radius:14px; background:var(--bg-panel);border:1px solid var(--border);gap:0;padding:16px 0; }
+.telemetry-grid .tele-card { padding:0 18px; border:none; border-right:1px solid var(--border);border-radius:0;background:none; }
+.tele-card:last-child {border:0}
+.tele-label .pill-tag { display:none; }
+.tele-val {font-size:21px;color:var(--text-main); }
+.tele-sub,.tele-label {font-size:12px}
+.nav-tabs { gap:0; border-bottom:1px solid var(--border); padding:0; margin:0 0 18px; }
+.nav-tabs .nav-tab { flex:1 0 auto;padding:15px 12px;border:none;border-bottom:3px solid transparent;background:none;box-shadow:none;align-items:center;border-radius:0; }
+.nav-tabs .nav-tab.active {color:var(--cyan);border-color:currentColor;}
+.nav-tabs .tab-zh {font-size:15px}
+.nav-tabs .tab-en,.tab-badge {display:none}
+.panel,.panel.gold-frame {box-shadow:none;border-color:var(--border);}
+.toolbox {max-width:500px;line-height:1.75}
+.toolbox p,.toolbox small {display:block;color:var(--text-sub);font-size:14px;margin-top:12px;}
+.toolbox small {font-size:12px}
+.toolgrid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0 4px; }
+.toolgrid button,.toolbox .theme-btn {justify-content:center;min-height:44px;}
+.subpage .hero-header {display:none;}
+@media(max-width:1100px) {
+  .telemetry-grid {row-gap:18px;}
+}
+@media(max-width:768px) {
+  .app-shell {padding:0 12px calc(80px + env(safe-area-inset-bottom));}
+  .mast {height:58px;gap:5px}
+  .wordmark {font-size:16px;letter-spacing:0;flex-shrink:0}
+  .wordmark svg {width:25px;height:25px;margin-right:5px}
+  .mast .btn-chaldea,.mast select {font-size:12px;padding:5px 7px;max-width:29vw;min-width:0;}
+  .mast select:disabled {display:none}
+  .hero-top {padding:22px 16px 19px;border-radius:13px;background-position:right center;background-size:cover;}
+  .starsign {font-size:10px;letter-spacing:1px}
+  .master-title {display:block;margin:7px 0 0}
+  .master-name {font-size:23px;text-shadow:0 1px 8px #00163e;max-width:55%;}
+  .master-lv-pill {display:inline-block;font-size:11px;margin-top:5px}
+  .master-meta {font-size:11px;text-shadow:0 1px 5px #00163e}
+  .hero-actions {margin-top:17px;gap:8px}
+  .hero-actions .btn-chaldea {flex:0 0 auto;padding:0 14px;font-size:13px;min-height:42px;}
+  .telemetry-grid {display:flex;overflow-x:auto;padding:12px 0;margin:12px 0;scroll-snap-type:x mandatory;}
+  .telemetry-grid .tele-card {padding:0 12px;flex:0 0 auto;min-width:36%;scroll-snap-align:start}
+  .tele-val {font-size:18px}
+  .tele-label,.tele-sub {font-size:11px;}
+  .panel {padding:14px;}
+  .panel-head {flex-wrap:wrap}
+  .grid-2>* {min-width:0}
+  .mobile-bottom-nav {background:var(--bg-panel-solid)}
+  .mobile-bottom-nav .mb-nav-btn {font-size:12px}
+  .subpage .mast {border-bottom:1px solid var(--border);margin-bottom:12px;}
+  .modal-dialog {max-height:88vh;overflow-y:auto;}
+}
+.insights-grid {grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+@media(max-width:768px){
+  .telemetry-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}
+  .telemetry-grid .tele-card {padding:0 7px;text-align:center}
+  .tele-card:nth-child(3n) {border:none}
+  .tele-label {display:block;white-space:normal;line-height:1.35}
+  .tele-val {font-size:16px;line-height:1.35;margin:5px 0 0}
+  .tele-sub {display:none}
+  .hero-top {background: var(--scene) right center/cover no-repeat, linear-gradient(125deg, #071530 0%, #0d234a 55%, #133563 100%);}
+  [data-theme="crimson-alter"] .hero-top {background: var(--scene) right center/cover no-repeat, linear-gradient(125deg, #1b0b1f 0%, #2c122e 55%, #421833 100%);}
+}
+
+.stock-row {display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:9px;font-size:13px}
+.stock-row label {min-width:0}
+.stock-row input {display:block;width:100%;margin-top:5px}
+#manualHint {font-size:13px;color:var(--text-sub);margin:9px 0}
+.modal-close {flex:none;white-space:nowrap}
