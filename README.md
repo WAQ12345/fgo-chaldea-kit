@@ -58,15 +58,29 @@
 
 ---
 
-## 更新从者/活动图鉴元数据并重新编译（Node.js 18+）
+## 从源码自行编译（可选）
+
+### 更新从者/活动图鉴元数据并重新编译前端（Node.js 18+）
 
 ```bash
 # 重新拉取 Atlas Academy CN 最新从者/道具/礼装/纹章/星图/活动数据并编译单文件 terminal/index.html
 node terminal/scripts/build.mjs --sync
 ```
 
+### 自行编译安卓一体化 APK（JDK 11+ & Android SDK，零第三方依赖）
+
+移动端 `android/` 全部 Java 源码、单测与构建脚本均已开源，可直接审计并自行编译打包：
+
+```bash
+# macOS / Linux
+ANDROID_HOME=/path/to/Android/sdk sh android/build.sh
+
+# Windows PowerShell
+powershell -ExecutionPolicy Bypass -File android/build.ps1
+```
+
 ---
 
 ## 开源协议
 
-前端离线终端与元数据构建脚本采用 [MIT License](./LICENSE) 开源。
+前端离线终端（`terminal/`）、安卓移动端 APK 源码（`android/`）与元数据构建脚本均采用 [MIT License](./LICENSE) 开源。
