@@ -90,7 +90,7 @@ function renderMining() {
       const escName = String(x.info.name).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       return `
         <div class="ce-card mlb">
-          <img class="svt-avatar" style="width:46px;height:46px" src="${x.info.face || classCrestDataUri('caster')}" alt="${escName}" loading="lazy" decoding="async" />
+          <img class="svt-avatar" crossorigin="anonymous" style="width:46px;height:46px" src="${x.info.face || classCrestDataUri('caster')}" alt="${escName}" loading="lazy" decoding="async" />
           <div style="min-width:0;flex:1">
             <div style="font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escName}">${escName}</div>
             <div class="mini-badges" style="margin-top:6px">
@@ -141,7 +141,7 @@ function renderMining() {
 
   document.getElementById('ccLookupBody').innerHTML = rows.slice(0, 60).map(r => `
     <tr>
-      <td style="display:flex;align-items:center;gap:8px">${r.ccFace ? `<img src="${r.ccFace}" style="width:26px;height:26px;border-radius:4px" loading="lazy" />` : ''}<b>${r.ccName}</b></td>
+      <td style="display:flex;align-items:center;gap:8px">${r.ccFace ? `<img crossorigin="anonymous" src="${r.ccFace}" style="width:26px;height:26px;border-radius:4px" loading="lazy" />` : ''}<b>${r.ccName}</b></td>
       <td>${r.svtName}</td>
       <td style="font-family:var(--font-mono)">第 ${r.slotIdx + 1} 张指令卡</td>
       <td style="font-family:var(--font-mono)">Lv.${r.svtLv}</td>
@@ -154,7 +154,7 @@ function renderMining() {
   document.getElementById('mysticCodeTag').textContent = `满级 ${maxedMc} / ${mcs.length}`;
   document.getElementById('mysticCodeGrid').innerHTML = mcs.map(mc => `
     <div class="ce-card ${mc.lv >= 10 ? 'mlb' : ''}">
-      ${mc.icon ? `<img class="mat-icon" src="${mc.icon}" alt="${mc.name}" loading="lazy" decoding="async" />` : ''}
+      ${mc.icon ? `<img class="mat-icon" crossorigin="anonymous" src="${mc.icon}" alt="${mc.name}" loading="lazy" decoding="async" />` : ''}
       <div style="min-width:0;flex:1">
         <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${mc.name}</div>
         <div style="font-family:var(--font-mono);font-size:11.5px;color:${mc.lv >= 10 ? 'var(--gold-bright)' : 'var(--text-sub)'}">Lv.${mc.lv} / 10 ${mc.lv >= 10 ? '✦ MAX' : ''}</div>
@@ -183,7 +183,7 @@ function renderMining() {
           <span style="font-family:var(--font-mono)">Lv.${sl.lv} · NP${sl.np}</span>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
-          <img class="svt-avatar" style="width:38px;height:38px" src="${sInfo.face || classCrestDataUri(sInfo.cls)}" alt="${sInfo.name}" loading="lazy" decoding="async" />
+          <img class="svt-avatar" crossorigin="anonymous" style="width:38px;height:38px" src="${sInfo.face || classCrestDataUri(sInfo.cls)}" alt="${sInfo.name}" loading="lazy" decoding="async" />
           <div style="min-width:0;flex:1">
             <div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sInfo.name}</div>
             <div style="font-size:10.5px;color:var(--text-sub);font-family:var(--font-mono)">技能 ${sl.s1}/${sl.s2}/${sl.s3}</div>

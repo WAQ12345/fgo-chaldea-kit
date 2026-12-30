@@ -205,7 +205,7 @@ function renderOverview() {
     const fallback = classCrestDataUri(info.cls);
     return `
       <div class="grand-card">
-        <img class="svt-avatar r${info.rarity}" src="${info.face || fallback}" alt="${info.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${fallback}'" />
+        <img class="svt-avatar r${info.rarity}" crossorigin="anonymous" src="${info.face || fallback}" alt="${info.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${fallback}'" />
         <div class="grand-info">
           <div class="grand-slot">${GRAND_SLOTS[g.graphId] || g.graphId}</div>
           <div class="grand-name" title="${info.name}">${info.name}</div>

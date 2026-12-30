@@ -699,27 +699,50 @@
   </div>
 </div>
 
-<!-- MODAL 2: MASTER CARD PNG EXPORT -->
+<!-- MODAL 2: MASTER CARD PNG EXPORT (DIY) -->
 <div class="modal-backdrop" id="masterCardModal">
-  <div class="modal-dialog" style="max-width:860px">
+  <div class="modal-dialog" style="max-width:900px">
     <div class="modal-head">
-      <h3 style="font-family:var(--font-serif)">御主名片</h3>
+      <h3 style="font-family:var(--font-serif)">御主名片 DIY 导出</h3>
       <button class="modal-close" type="button" onclick="closeModal('masterCardModal')">✕ 关闭</button>
     </div>
-    <div class="toggle-row" style="margin-bottom:10px">
-      <label class="toggle-pill"><input type="checkbox" id="cardShowFriendCode" onchange="renderMasterCardPreview()" /> 展示 9 位好友码 (方便扩列)</label>
-      <label class="toggle-pill"><input type="checkbox" id="cardShowSupport" checked onchange="renderMasterCardPreview()" /> 底部附带助战编成预览</label>
-      <label style="font-size:12.5px;color:var(--text-sub)">名片风格：
-        <select class="select-chaldea" id="cardThemeSelect" style="padding:4px 8px" onchange="renderMasterCardPreview()">
-          <option value="avalon-light">白纸阿瓦隆 · 明亮白金</option>
-          <option value="ivory-warm">暖白礼装 · 羊皮纸金</option>
-          <option value="sheba-dark">示巴夜空 · 经典蓝金</option>
-          <option value="crimson-alter">令咒绯红 · 异闻带黑金</option>
-        </select>
-      </label>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">
+        <span style="font-size:12px;color:var(--text-sub)">快捷预设：</span>
+        <button class="btn-chaldea btn-ghost" type="button" style="padding:4px 10px;font-size:12px" onclick="applyCardPreset('full')">全量长图</button>
+        <button class="btn-chaldea btn-ghost" type="button" style="padding:4px 10px;font-size:12px" onclick="applyCardPreset('social')">精简扩列卡</button>
+        <button class="btn-chaldea btn-ghost" type="button" style="padding:4px 10px;font-size:12px" onclick="applyCardPreset('raid')">战绩晒图</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <label style="font-size:12px;color:var(--text-sub)">风格：
+          <select class="select-chaldea" id="cardThemeSelect" style="padding:4px 8px;font-size:12px" onchange="onCardDiyChanged()">
+            <option value="avalon-light">白纸阿瓦隆 · 明亮白金</option>
+            <option value="ivory-warm">暖白礼装 · 羊皮纸金</option>
+            <option value="sheba-dark">示巴夜空 · 经典蓝金</option>
+            <option value="crimson-alter">令咒绯红 · 异闻带黑金</option>
+          </select>
+        </label>
+        <button class="btn-chaldea btn-ghost" type="button" style="padding:4px 10px;font-size:12px" onclick="retryMasterCardImages()" title="重新拉取未加载完成的立绘头像">↻ 刷新图标</button>
+      </div>
     </div>
-    <canvas id="masterCardCanvas" class="card-canvas-preview" width="1200" height="1480"></canvas>
-    <div style="display:flex;justify-content:flex-end;gap:10px">
+    <div class="toggle-row" style="margin-bottom:8px">
+      <label class="toggle-pill"><input type="checkbox" id="cardShowKpi" checked onchange="onCardDiyChanged()" /> 核心战备</label>
+      <label class="toggle-pill"><input type="checkbox" id="cardShowAce" checked onchange="onCardDiyChanged()" /> 右上角王牌头像</label>
+      <label class="toggle-pill"><input type="checkbox" id="cardShowGrands" checked onchange="onCardDiyChanged()" /> 冠位 / 主力从者</label>
+      <label class="toggle-pill"><input type="checkbox" id="cardShowClassBoard" checked onchange="onCardDiyChanged()" /> 职阶星图</label>
+      <label class="toggle-pill"><input type="checkbox" id="cardShowSupport" checked onchange="onCardDiyChanged()" /> 助战编成</label>
+      <select class="select-chaldea" id="cardSupportDeckSelect" style="display:none;padding:3px 8px;font-size:12px" onchange="onCardDiyChanged()"></select>
+      <label class="toggle-pill" id="cardShowRaidWrap"><input type="checkbox" id="cardShowRaid" onchange="onCardDiyChanged()" /> 柱子战战绩</label>
+      <label class="toggle-pill"><input type="checkbox" id="cardShowHighlights" onchange="onCardDiyChanged()" /> 礼装与矿脉速览</label>
+    </div>
+    <div class="toggle-row" style="margin-bottom:8px">
+      <label class="toggle-pill"><input type="checkbox" id="cardShowFriendCode" onchange="onCardDiyChanged()" /> 展示好友码 (扩列)</label>
+      <label class="toggle-pill"><input type="checkbox" id="cardHideStone" onchange="onCardDiyChanged()" /> 隐藏圣晶石/呼符</label>
+      <input type="text" id="cardCustomBio" class="input-chaldea" maxlength="36" placeholder="可选：自定义签名 / 扩列宣言（如：常驻双杀狐奥伯龙）" style="flex:1;min-width:200px;padding:4px 10px;font-size:12px" oninput="onCardDiyChanged()" />
+    </div>
+    <div id="cardImgStatus" style="font-size:12px;color:var(--text-sub);margin-bottom:6px;min-height:18px"></div>
+    <canvas id="masterCardCanvas" class="card-canvas-preview" width="1280" height="1620"></canvas>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px">
       <button class="btn-chaldea btn-ghost" type="button" onclick="closeModal('masterCardModal')">关闭</button>
       <button class="btn-chaldea btn-cyan" type="button" onclick="downloadMasterCardPng()">⬇ 保存高清 PNG 名片</button>
     </div>

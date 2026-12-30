@@ -1,4 +1,4 @@
-// ==================== VISUAL CANVAS 2D MASTER CARD PNG EXPORTER ====================
+// ==================== VISUAL CANVAS 2D MASTER CARD PNG EXPORTER (DIY) ====================
 const CARD_PALETTES = {
   'avalon-light': {
     bg1: '#f8fbff', bg2: '#e7f0fb', heroBg: '#ffffff', card: '#ffffff', card2: '#f3f7fd',
@@ -30,27 +30,97 @@ const CARD_PALETTES = {
   },
 };
 
+const CARD_DIY_STORAGE_KEY = 'chaldea_card_diy_v1';
 const CARD_IMG_CACHE = new Map();
+const CARD_IMG_INFLIGHT = new Map();
 let _cardRenderSeq = 0;
 
-function loadCorsImage(url, timeoutMs = 4000) {
-  if (!url) return Promise.resolve(null);
-  if (CARD_IMG_CACHE.has(url)) return Promise.resolve(CARD_IMG_CACHE.get(url));
+function decodeImageElement(src, useCrossOrigin, timeoutMs) {
   return new Promise(resolve => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (useCrossOrigin) img.crossOrigin = 'anonymous';
     let done = false;
     const finish = (val) => {
       if (done) return;
       done = true;
-      CARD_IMG_CACHE.set(url, val);
       resolve(val);
     };
     const timer = setTimeout(() => finish(null), timeoutMs);
-    img.onload = () => { clearTimeout(timer); finish(img); };
-    img.onerror = () => { clearTimeout(timer); finish(null); };
-    img.src = url;
+    img.onload = () => {
+      clearTimeout(timer);
+      finish(img.naturalWidth > 0 ? img : null);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      finish(null);
+    };
+    img.src = src;
   });
+}
+
+async function fetchBlobImage(url, cacheMode, timeoutMs) {
+  if (typeof fetch !== 'function') return null;
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    const resp = await fetch(url, {
+      mode: 'cors',
+      credentials: 'omit',
+      cache: cacheMode,
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    if (!resp || !resp.ok) return null;
+    const blob = await resp.blob();
+    if (!blob || blob.size === 0) return null;
+    const objUrl = URL.createObjectURL(blob);
+    const img = await decodeImageElement(objUrl, false, Math.min(timeoutMs, 5000));
+    if (!img) URL.revokeObjectURL(objUrl);
+    return img;
+  } catch (e) {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function loadCorsImage(url, timeoutMs = 10000) {
+  if (!url) return Promise.resolve(null);
+  const cached = CARD_IMG_CACHE.get(url);
+  if (cached && cached.naturalWidth > 0) return Promise.resolve(cached);
+  if (CARD_IMG_INFLIGHT.has(url)) return CARD_IMG_INFLIGHT.get(url);
+
+  const task = (async () => {
+    // 1. Data/Blob URIs decode directly without CORS
+    if (/^(data:|blob:)/i.test(url)) {
+      const localImg = await decodeImageElement(url, false, timeoutMs);
+      if (localImg) CARD_IMG_CACHE.set(url, localImg);
+      return localImg;
+    }
+
+    // 2. Fetch via CORS -> same-origin blob: URL (completely immune to non-CORS <img> cache pollution!)
+    let img = await fetchBlobImage(url, 'force-cache', timeoutMs);
+    if (!img) {
+      img = await fetchBlobImage(url, 'reload', timeoutMs);
+    }
+
+    // 3. Fallback: Image with crossOrigin='anonymous' + cache-busting query param
+    if (!img) {
+      const sep = url.includes('?') ? '&' : '?';
+      img = await decodeImageElement(`${url}${sep}_cors=1`, true, timeoutMs);
+    }
+
+    // Only cache valid loaded images (never cache failures/timeouts as null)
+    if (img && img.naturalWidth > 0) {
+      CARD_IMG_CACHE.set(url, img);
+      return img;
+    }
+    return null;
+  })().finally(() => {
+    CARD_IMG_INFLIGHT.delete(url);
+  });
+
+  CARD_IMG_INFLIGHT.set(url, task);
+  return task;
 }
 
 function drawRoundRect(ctx, x, y, w, h, r) {
@@ -69,7 +139,6 @@ function drawClippedImage(ctx, img, x, y, w, h, r, pal, fallbackText) {
   drawRoundRect(ctx, x, y, w, h, r);
   ctx.clip();
   if (img && img.naturalWidth > 0) {
-    // Center-crop cover
     const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
     const dw = img.naturalWidth * scale;
     const dh = img.naturalHeight * scale;
@@ -139,7 +208,6 @@ function drawAstrolabeWatermark(ctx, cx, cy, r, pal) {
   ctx.beginPath(); ctx.ellipse(0, 0, r * 0.94, r * 0.30, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
 
-  // 4-point Chaldea star
   ctx.fillStyle = pal.dark ? 'rgba(245,218,140,0.22)' : 'rgba(180,125,30,0.16)';
   ctx.beginPath();
   ctx.moveTo(0, -r * 0.38); ctx.lineTo(r * 0.08, -r * 0.08);
@@ -206,10 +274,130 @@ function formatFriendCodeDisplay(code) {
   return String(code || '');
 }
 
+function getCardDiyConfig() {
+  const chk = (id, def) => {
+    const el = document.getElementById(id);
+    return el ? !!el.checked : def;
+  };
+  return {
+    theme: document.getElementById('cardThemeSelect')?.value || 'avalon-light',
+    showKpi: chk('cardShowKpi', true),
+    showAce: chk('cardShowAce', true),
+    showGrands: chk('cardShowGrands', true),
+    showClassBoard: chk('cardShowClassBoard', true),
+    showSupport: chk('cardShowSupport', true),
+    supportDeckIdx: Number(document.getElementById('cardSupportDeckSelect')?.value || 0),
+    showRaid: chk('cardShowRaid', false),
+    showHighlights: chk('cardShowHighlights', false),
+    showFriendCode: chk('cardShowFriendCode', false),
+    hideStone: chk('cardHideStone', false),
+    customBio: (document.getElementById('cardCustomBio')?.value || '').trim(),
+  };
+}
+
+function applyCardDiyToControls(cfg) {
+  const setChk = (id, val) => {
+    const el = document.getElementById(id);
+    if (el && typeof val === 'boolean') el.checked = val;
+  };
+  setChk('cardShowKpi', cfg.showKpi);
+  setChk('cardShowAce', cfg.showAce);
+  setChk('cardShowGrands', cfg.showGrands);
+  setChk('cardShowClassBoard', cfg.showClassBoard);
+  setChk('cardShowSupport', cfg.showSupport);
+  setChk('cardShowRaid', cfg.showRaid);
+  setChk('cardShowHighlights', cfg.showHighlights);
+  setChk('cardShowFriendCode', cfg.showFriendCode);
+  setChk('cardHideStone', cfg.hideStone);
+  const bio = document.getElementById('cardCustomBio');
+  if (bio && typeof cfg.customBio === 'string') bio.value = cfg.customBio;
+  const sel = document.getElementById('cardThemeSelect');
+  if (sel && cfg.theme && CARD_PALETTES[cfg.theme]) sel.value = cfg.theme;
+}
+
+function saveCardDiyConfig() {
+  try {
+    localStorage.setItem(CARD_DIY_STORAGE_KEY, JSON.stringify(getCardDiyConfig()));
+  } catch (e) {}
+}
+
+function loadCardDiyConfig() {
+  try {
+    const raw = localStorage.getItem(CARD_DIY_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+}
+
+function onCardDiyChanged() {
+  const deckSel = document.getElementById('cardSupportDeckSelect');
+  const showSup = document.getElementById('cardShowSupport')?.checked ?? true;
+  if (deckSel && deckSel.options.length > 1) {
+    deckSel.style.display = showSup ? 'inline-block' : 'none';
+  }
+  saveCardDiyConfig();
+  renderMasterCardPreview();
+}
+
+function applyCardPreset(preset) {
+  const hasRaid = !!(SNAPSHOT.raid && SNAPSHOT.raid.hasRecords && SNAPSHOT.raid.events?.length);
+  if (preset === 'social') {
+    applyCardDiyToControls({
+      showKpi: true, showAce: true, showGrands: false, showClassBoard: false,
+      showSupport: true, showRaid: false, showHighlights: false,
+      showFriendCode: true, hideStone: true,
+    });
+  } else if (preset === 'raid') {
+    applyCardDiyToControls({
+      showKpi: true, showAce: true, showGrands: true, showClassBoard: true,
+      showSupport: false, showRaid: hasRaid, showHighlights: true,
+      showFriendCode: false, hideStone: false,
+    });
+  } else {
+    applyCardDiyToControls({
+      showKpi: true, showAce: true, showGrands: true, showClassBoard: true,
+      showSupport: true, showRaid: hasRaid, showHighlights: true,
+    });
+  }
+  onCardDiyChanged();
+}
+
+function retryMasterCardImages() {
+  CARD_IMG_CACHE.clear();
+  renderMasterCardPreview();
+}
+
 function openMasterCardModal() {
   const curTheme = document.documentElement.getAttribute('data-theme') || 'avalon-light';
+  const saved = loadCardDiyConfig();
+  if (saved) {
+    applyCardDiyToControls(saved);
+  }
   const sel = document.getElementById('cardThemeSelect');
-  if (sel) sel.value = curTheme;
+  if (sel && !saved?.theme) sel.value = curTheme;
+
+  // Populate support deck selector if multiple decks exist
+  const decks = SNAPSHOT.mining?.supportDecks || [];
+  const deckSel = document.getElementById('cardSupportDeckSelect');
+  if (deckSel) {
+    deckSel.innerHTML = decks.map((d, idx) => `<option value="${idx}">${d.name || ('助战' + (idx + 1))}</option>`).join('');
+    if (saved && saved.supportDeckIdx < decks.length) {
+      deckSel.value = String(saved.supportDeckIdx);
+    }
+    const showSup = document.getElementById('cardShowSupport')?.checked ?? true;
+    deckSel.style.display = (decks.length > 1 && showSup) ? 'inline-block' : 'none';
+  }
+
+  // Toggle visibility/availability of Raid option
+  const hasRaid = !!(SNAPSHOT.raid && SNAPSHOT.raid.hasRecords && SNAPSHOT.raid.events?.length);
+  const raidWrap = document.getElementById('cardShowRaidWrap');
+  if (raidWrap) {
+    raidWrap.style.opacity = hasRaid ? '1' : '0.45';
+    raidWrap.title = hasRaid ? '展示柱子战刷取战绩' : '当前存档无柱子战记录';
+  }
+
   openModal('masterCardModal');
   renderMasterCardPreview();
 }
@@ -219,20 +407,25 @@ async function renderMasterCardPreview() {
   if (!canvas) return;
   const seq = ++_cardRenderSeq;
 
-  const themeId = document.getElementById('cardThemeSelect')?.value || 'avalon-light';
-  const showFriendCode = document.getElementById('cardShowFriendCode')?.checked ?? true;
-  const showSupport = document.getElementById('cardShowSupport')?.checked ?? true;
-  const pal = CARD_PALETTES[themeId] || CARD_PALETTES['avalon-light'];
-
+  const cfg = getCardDiyConfig();
+  const pal = CARD_PALETTES[cfg.theme] || CARD_PALETTES['avalon-light'];
   const m = SNAPSHOT.master;
   const svts = SVT_INDEX;
+
+  // Support deck selection
   const decks = SNAPSHOT.mining?.supportDecks || [];
-  const supportSlots = (showSupport && decks.length > 0 && decks[0].slots.length > 0)
-    ? decks[0].slots.slice(0, 9)
+  const chosenDeck = decks[cfg.supportDeckIdx] || decks[0] || null;
+  const supportSlots = (cfg.showSupport && chosenDeck && chosenDeck.slots.length > 0)
+    ? chosenDeck.slots.slice(0, 9)
     : [];
   const hasSupport = supportSlots.length > 0;
 
-  // Build Highlights (9 Grand or Top 9 Servants)
+  // Raid event data
+  const raidEv = (cfg.showRaid && SNAPSHOT.raid && SNAPSHOT.raid.hasRecords && SNAPSHOT.raid.events?.length)
+    ? SNAPSHOT.raid.events[0]
+    : null;
+
+  // Grands / Top 9 Servants
   const highlights = (SNAPSHOT.grands && SNAPSHOT.grands.length)
     ? SNAPSHOT.grands.slice(0, 9).map(g => {
         const info = getSvtInfo(g.id);
@@ -247,27 +440,71 @@ async function renderMasterCardPreview() {
         name: s.info.name, face: s.info.face, rarity: s.info.rarity,
         lv: s.lv, np: s.np, sk: `${s.s1}/${s.s2}/${s.s3}`, bond: s.bond,
       }));
+  const hasGrands = cfg.showGrands && highlights.length > 0;
+  const grandRows = hasGrands ? Math.ceil(highlights.length / 3) : 0;
 
-  // Pick Ace Servant for Hero portrait medallion
-  const aceSvt = [...highlights].sort((a, b) => b.lv - a.lv || b.bond - a.bond || b.np - a.np)[0] || null;
+  // Ace Servant for Hero portrait medallion
+  const aceSvt = cfg.showAce
+    ? ([...highlights].sort((a, b) => b.lv - a.lv || b.bond - a.bond || b.np - a.np)[0] || null)
+    : null;
 
-  // Collect all image URLs needed
+  // Collect all image URLs required for current DIY selection
   const urls = new Set();
   if (aceSvt?.face) urls.add(aceSvt.face);
-  highlights.forEach(h => { if (h.face) urls.add(h.face); });
-  supportSlots.forEach(sl => {
-    const sf = getSvtInfo(sl.svtId).face;
-    if (sf) urls.add(sf);
-    if (sl.ceId) {
-      const cf = getEquipInfo(sl.ceId).face;
-      if (cf) urls.add(cf);
+  if (hasGrands) {
+    highlights.forEach(h => { if (h.face) urls.add(h.face); });
+  }
+  if (hasSupport) {
+    supportSlots.forEach(sl => {
+      const sf = getSvtInfo(sl.svtId).face;
+      if (sf) urls.add(sf);
+      if (sl.ceId) {
+        const cf = getEquipInfo(sl.ceId).face;
+        if (cf) urls.add(cf);
+      }
+    });
+  }
+
+  // Compute exact dynamic height based on enabled sections
+  const heroH = cfg.customBio ? 186 : 168;
+  const kpiH = 112;
+  const grandsBlockH = hasGrands ? (36 + grandRows * 136 - 16) : 0;
+  const classBoardH = 178;
+  const raidPillarCount = raidEv ? Math.min(4, (raidEv.pillars || []).length) : 0;
+  const raidBlockH = raidEv ? (142 + (raidPillarCount > 0 ? 74 : 0)) : 0;
+  const highlightsH = 132;
+  const supportRows = hasSupport ? Math.ceil(supportSlots.length / 3) : 0;
+  const supportBlockH = hasSupport ? (36 + supportRows * 134 - 16) : 0;
+
+  let totalH = 56 + heroH;
+  if (cfg.showKpi) totalH += 22 + kpiH;
+  if (hasGrands) totalH += 34 + grandsBlockH;
+  if (cfg.showClassBoard) totalH += 34 + classBoardH;
+  if (raidEv) totalH += 34 + raidBlockH;
+  if (cfg.showHighlights) totalH += 34 + highlightsH;
+  if (hasSupport) totalH += 34 + supportBlockH;
+  totalH += 82; // clean footer margin
+
+  const updateImgStatus = (doneCount, totalCount, finished) => {
+    const el = document.getElementById('cardImgStatus');
+    if (!el || seq !== _cardRenderSeq) return;
+    if (totalCount === 0) {
+      el.textContent = '✓ 纯文字/进度卡片模式（无需外部立绘）';
+      return;
     }
-  });
+    if (!finished) {
+      el.textContent = `⏳ 正在加载立绘图标 (${doneCount}/${totalCount})…`;
+    } else if (doneCount >= totalCount) {
+      el.textContent = `✓ 全部立绘图标已就绪 (${doneCount}/${totalCount})，可直接保存高清 PNG`;
+    } else {
+      el.textContent = `⚠ 已加载 ${doneCount}/${totalCount} 个立绘图标（离线或网络波动时可点右上角「刷新图标」重试）`;
+    }
+  };
 
   const drawPoster = () => {
     if (seq !== _cardRenderSeq) return;
     const W = 1280;
-    const H = hasSupport ? 1620 : 1190;
+    const H = totalH;
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
@@ -299,51 +536,52 @@ async function renderMasterCardPreview() {
     ctx.stroke();
 
     // 2. HERO BANNER
+    let curY = 56;
     ctx.save();
     ctx.fillStyle = pal.heroBg;
     ctx.shadowColor = pal.shadow;
     ctx.shadowBlur = 22;
     ctx.shadowOffsetY = 6;
-    drawRoundRect(ctx, 56, 56, W - 112, 168, 18);
+    drawRoundRect(ctx, 56, curY, W - 112, heroH, 18);
     ctx.fill();
     ctx.restore();
 
     ctx.strokeStyle = pal.borderSoft;
     ctx.lineWidth = 1.5;
-    drawRoundRect(ctx, 56, 56, W - 112, 168, 18);
+    drawRoundRect(ctx, 56, curY, W - 112, heroH, 18);
     ctx.stroke();
 
-    // Left emblem
-    drawChaldeaEmblem(ctx, 122, 140, 42, pal);
+    const heroMidY = curY + heroH / 2;
+    drawChaldeaEmblem(ctx, 122, heroMidY, 42, pal);
 
-    // Eyebrow + Master Name + Pills
     ctx.fillStyle = pal.accent;
     ctx.font = '700 15px monospace';
-    ctx.fillText('CHALDEA SECURITY ORGANIZATION  //  MASTER DOSSIER', 184, 96);
+    ctx.fillText('CHALDEA SECURITY ORGANIZATION  //  MASTER DOSSIER', 184, curY + 38);
 
     ctx.fillStyle = pal.text;
     ctx.font = '800 44px "Noto Serif SC", "Microsoft YaHei", serif';
-    const mName = fitText(ctx, m.name || 'Master', 520);
-    ctx.fillText(mName, 184, 148);
+    const maxNameW = aceSvt ? 480 : 820;
+    const mName = fitText(ctx, m.name || 'Master', maxNameW);
+    ctx.fillText(mName, 184, curY + 90);
     const nameW = ctx.measureText(mName).width;
 
-    // Lv pill next to name
-    drawPill(ctx, 198 + nameW, 118, `Lv.${m.lv}`, pal.gold, pal.dark ? '#081120' : '#ffffff', '800 18px monospace', 14, 30);
+    drawPill(ctx, 198 + nameW, curY + 60, `Lv.${m.lv}`, pal.gold, pal.dark ? '#081120' : '#ffffff', '800 18px monospace', 14, 30);
 
-    // Friend code + login days row
     ctx.fillStyle = pal.sub;
-    ctx.font = '600 18px monospace';
-    const fcStr = showFriendCode && (m.friendCode || m.uid)
+    ctx.font = '600 17px monospace';
+    const fcStr = cfg.showFriendCode && (m.friendCode || m.uid)
       ? `UID / 好友码：${formatFriendCodeDisplay(m.friendCode || m.uid)}`
       : '好友码：已隐私隐藏';
-    ctx.fillText(`${fcStr}    ·    累计登录 ${fmt(m.totalLogin)} 天`, 184, 190);
+    ctx.fillText(`${fcStr}    ·    累计登录 ${fmt(m.totalLogin)} 天`, 184, curY + 132);
 
-    // Right Ace Servant Portrait Medallion
+    if (cfg.customBio) {
+      drawPill(ctx, 184, curY + 146, `✎ ${fitText(ctx, cfg.customBio, aceSvt ? 540 : 940)}`, pal.goldSoft, pal.gold, '700 14px sans-serif', 12, 26);
+    }
+
     if (aceSvt) {
       const mx = W - 154;
-      const my = 140;
+      const my = heroMidY;
       const mr = 58;
-      // Outer glow ring
       ctx.save();
       ctx.strokeStyle = pal.gold2;
       ctx.lineWidth = 3;
@@ -354,232 +592,372 @@ async function renderMasterCardPreview() {
         const sc = Math.max((mr * 2) / aceImg.naturalWidth, (mr * 2) / aceImg.naturalHeight);
         ctx.drawImage(aceImg, mx - (aceImg.naturalWidth * sc) / 2, my - (aceImg.naturalHeight * sc) / 2, aceImg.naturalWidth * sc, aceImg.naturalHeight * sc);
       } else {
-        ctx.fillStyle = pal.card2;
+        const g = ctx.createLinearGradient(mx - mr, my - mr, mx + mr, my + mr);
+        g.addColorStop(0, pal.dark ? '#18335c' : '#dce8f8');
+        g.addColorStop(1, pal.dark ? '#0b1830' : '#c6d8f0');
+        ctx.fillStyle = g;
         ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+        ctx.fillStyle = pal.gold;
+        ctx.font = '800 34px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(aceSvt.slot.slice(-1) || '★', mx, my);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
       }
       ctx.restore();
 
-      // Ace caption on the left of medallion
       ctx.textAlign = 'right';
       ctx.fillStyle = pal.gold;
       ctx.font = '700 13px monospace';
-      ctx.fillText('★ ACE SERVANT', mx - 76, 118);
+      ctx.fillText('★ ACE SERVANT', mx - 76, my - 22);
       ctx.fillStyle = pal.text;
       ctx.font = '700 18px sans-serif';
-      ctx.fillText(fitText(ctx, aceSvt.name, 200), mx - 76, 145);
+      ctx.fillText(fitText(ctx, aceSvt.name, 200), mx - 76, my + 5);
       ctx.fillStyle = pal.sub;
       ctx.font = '600 14px monospace';
-      ctx.fillText(`Lv.${aceSvt.lv} · 宝${aceSvt.np} · 绊${aceSvt.bond}`, mx - 76, 170);
+      ctx.fillText(`Lv.${aceSvt.lv} · 宝${aceSvt.np} · 绊${aceSvt.bond}`, mx - 76, my + 30);
       ctx.textAlign = 'left';
     }
 
+    curY += heroH;
+
     // 3. KPI 4 CARDS
-    const ssrCnt = svts.filter(s => s.info.rarity === 5).length;
-    const s310Cnt = svts.filter(s => s.s1 === 10 && s.s2 === 10 && s.s3 === 10).length;
-    const bond10Cnt = svts.filter(s => s.bond >= 10).length;
-    const effPulls = calcStockPulls(true);
-    const kpis = [
-      { k: '灵基总数 / 五星', v: `${svts.length} / ${ssrCnt}★5`, s: `图鉴收集 ${(svts.length / Math.max(1, Object.keys(SVT_DICT).length) * 100).toFixed(1)}%`, c: pal.gold },
-      { k: '310 满技能 / 10绊+', v: `${s310Cnt} / ${bond10Cnt}`, s: `Lv.120 从者 ${svts.filter(s => s.lv >= 120).length} 位`, c: pal.accent },
-      { k: '圣晶石 + 呼符', v: `${fmt(m.stone)} + ${getItemNum(4001)}`, s: `11连折算 ${fmt(effPulls)} 抽`, c: pal.rose },
-      { k: '圣杯 / 传承结晶', v: `${getItemNum(7999)} / ${getItemNum(6999)}`, s: `金苹果 ${fmt(getItemNum(100))} · QP ${(m.qp / 1e8).toFixed(1)}亿`, c: pal.green },
-    ];
+    if (cfg.showKpi) {
+      curY += 22;
+      const ssrCnt = svts.filter(s => s.info.rarity === 5).length;
+      const s310Cnt = svts.filter(s => s.s1 === 10 && s.s2 === 10 && s.s3 === 10).length;
+      const bond10Cnt = svts.filter(s => s.bond >= 10).length;
+      const effPulls = calcStockPulls(true);
+      const kpis = [
+        { k: '灵基总数 / 五星', v: `${svts.length} / ${ssrCnt}★5`, s: `图鉴收集 ${(svts.length / Math.max(1, Object.keys(SVT_DICT).length) * 100).toFixed(1)}%`, c: pal.gold },
+        { k: '310 满技能 / 10绊+', v: `${s310Cnt} / ${bond10Cnt}`, s: `Lv.120 从者 ${svts.filter(s => s.lv >= 120).length} 位`, c: pal.accent },
+        cfg.hideStone
+          ? { k: '圣晶石 + 呼符', v: '*** + ***', s: '已启用防窥隐藏', c: pal.rose }
+          : { k: '圣晶石 + 呼符', v: `${fmt(m.stone)} + ${getItemNum(4001)}`, s: `11连折算 ${fmt(effPulls)} 抽`, c: pal.rose },
+        { k: '圣杯 / 传承结晶', v: `${getItemNum(7999)} / ${getItemNum(6999)}`, s: `金苹果 ${fmt(getItemNum(100))} · QP ${(m.qp / 1e8).toFixed(1)}亿`, c: pal.green },
+      ];
 
-    kpis.forEach((k, i) => {
-      const x = 56 + i * 296;
-      const y = 246;
-      const cw = 280;
-      const ch = 112;
-      ctx.save();
-      ctx.fillStyle = pal.card;
-      ctx.shadowColor = pal.shadow;
-      ctx.shadowBlur = 12;
-      ctx.shadowOffsetY = 4;
-      drawRoundRect(ctx, x, y, cw, ch, 14);
-      ctx.fill();
-      ctx.restore();
+      kpis.forEach((k, i) => {
+        const x = 56 + i * 296;
+        const y = curY;
+        const cw = 280;
+        const ch = kpiH;
+        ctx.save();
+        ctx.fillStyle = pal.card;
+        ctx.shadowColor = pal.shadow;
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 4;
+        drawRoundRect(ctx, x, y, cw, ch, 14);
+        ctx.fill();
+        ctx.restore();
 
-      ctx.strokeStyle = pal.borderSoft;
-      ctx.lineWidth = 1.2;
-      drawRoundRect(ctx, x, y, cw, ch, 14);
-      ctx.stroke();
+        ctx.strokeStyle = pal.borderSoft;
+        ctx.lineWidth = 1.2;
+        drawRoundRect(ctx, x, y, cw, ch, 14);
+        ctx.stroke();
 
-      // Top colored accent strip
-      ctx.fillStyle = k.c;
-      drawRoundRect(ctx, x + 16, y, 52, 4, 2);
-      ctx.fill();
+        ctx.fillStyle = k.c;
+        drawRoundRect(ctx, x + 16, y, 52, 4, 2);
+        ctx.fill();
 
-      ctx.fillStyle = pal.sub;
-      ctx.font = '600 15px sans-serif';
-      ctx.fillText(k.k, x + 18, y + 32);
-      ctx.fillStyle = pal.text;
-      ctx.font = '800 28px monospace';
-      ctx.fillText(k.v, x + 18, y + 70);
-      ctx.fillStyle = pal.sub;
-      ctx.font = '500 14px sans-serif';
-      ctx.fillText(k.s, x + 18, y + 96);
-    });
+        ctx.fillStyle = pal.sub;
+        ctx.font = '600 15px sans-serif';
+        ctx.fillText(k.k, x + 18, y + 32);
+        ctx.fillStyle = pal.text;
+        ctx.font = '800 28px monospace';
+        ctx.fillText(k.v, x + 18, y + 70);
+        ctx.fillStyle = pal.sub;
+        ctx.font = '500 14px sans-serif';
+        ctx.fillText(k.s, x + 18, y + 96);
+      });
+      curY += kpiH;
+    }
 
     // 4. GRAND / TOP 9 SERVANTS PORTRAIT SHOWCASE
-    const sec1Y = 406;
-    ctx.fillStyle = pal.text;
-    ctx.font = '800 24px "Noto Serif SC", "Microsoft YaHei", serif';
-    ctx.fillText(SNAPSHOT.grands?.length ? '✦ 冠位戴冠殿堂  GRAND SERVANTS' : '✦ 主力高练度灵基  TOP SERVANTS', 56, sec1Y);
-
-    highlights.forEach((h, i) => {
-      const col = i % 3;
-      const row = Math.floor(i / 3);
-      const x = 56 + col * 396;
-      const y = sec1Y + 22 + row * 136;
-      const cw = 376;
-      const ch = 120;
-
-      ctx.save();
-      ctx.fillStyle = pal.card;
-      ctx.shadowColor = pal.shadow;
-      ctx.shadowBlur = 12;
-      ctx.shadowOffsetY = 4;
-      drawRoundRect(ctx, x, y, cw, ch, 14);
-      ctx.fill();
-      ctx.restore();
-
-      ctx.strokeStyle = pal.borderSoft;
-      ctx.lineWidth = 1.3;
-      drawRoundRect(ctx, x, y, cw, ch, 14);
-      ctx.stroke();
-
-      // Servant Portrait (92x92)
-      const imgX = x + 14;
-      const imgY = y + 14;
-      const imgS = 92;
-      const img = CARD_IMG_CACHE.get(h.face);
-      drawClippedImage(ctx, img, imgX, imgY, imgS, imgS, 12, pal, h.slot.slice(-1));
-
-      // Portrait golden border
-      ctx.strokeStyle = pal.gold2;
-      ctx.lineWidth = 2;
-      drawRoundRect(ctx, imgX, imgY, imgS, imgS, 12);
-      ctx.stroke();
-
-      // NP overlay pill on top-left of portrait
-      drawPill(ctx, imgX + 4, imgY + 4, `宝${h.np}`, 'rgba(10,20,40,0.82)', '#fde09e', '800 12px monospace', 6, 19);
-      // Lv overlay pill on bottom-right of portrait
-      const lvStr = `Lv.${h.lv}`;
-      ctx.font = '800 12px monospace';
-      const lvW = ctx.measureText(lvStr).width + 12;
-      drawPill(ctx, imgX + imgS - lvW - 4, imgY + imgS - 23, lvStr, 'rgba(10,20,40,0.84)', '#ffffff', '800 12px monospace', 6, 19);
-
-      // Right text info
-      const tx = imgX + imgS + 14;
-      const maxTw = cw - imgS - 40;
-      drawPill(ctx, tx, y + 14, h.slot, pal.accentSoft, pal.accent, '700 12px sans-serif', 8, 21);
-
-      // Bond badge at top-right of card
-      const bondBg = h.bond >= 10 ? pal.goldSoft : pal.card2;
-      const bondFg = h.bond >= 10 ? pal.gold : pal.sub;
-      const bondStr = `♥ 绊${h.bond}`;
-      ctx.font = '700 12px monospace';
-      const bw = ctx.measureText(bondStr).width + 16;
-      drawPill(ctx, x + cw - bw - 12, y + 14, bondStr, bondBg, bondFg, '700 12px monospace', 8, 21);
-
-      // Servant name
-      ctx.fillStyle = pal.text;
-      ctx.font = '800 20px "Noto Serif SC", "Microsoft YaHei", sans-serif';
-      ctx.fillText(fitText(ctx, h.name, maxTw), tx, y + 66);
-
-      // Skills pill row
-      drawPill(ctx, tx, y + 82, `技能 ${h.sk}`, pal.card2, pal.sub, '700 13px monospace', 9, 23);
-    });
-
-    // 5. CLASS SCORE VISUAL PROGRESS
-    const csY = 874;
-    const cbMap = new Map((SNAPSHOT.classBoards || []).map(b => [b.id, b]));
-    let baseDone = 0;
-    BASE_BOARDS.forEach(b => {
-      const u = cbMap.get(b.id) || { sq: 0, lk: 0 };
-      baseDone += u.sq + u.lk;
-    });
-    const baseTotal = BASE_BOARDS.length * 72;
-    const basePct = baseDone / baseTotal;
-
-    ctx.fillStyle = pal.text;
-    ctx.font = '800 24px "Noto Serif SC", "Microsoft YaHei", serif';
-    ctx.fillText(`✶ 职阶星图总进度`, 56, csY);
-    drawPill(ctx, 276, csY - 22, `${baseDone} / ${baseTotal} (${(basePct * 100).toFixed(1)}%)`, pal.goldSoft, pal.gold, '800 15px monospace', 12, 26);
-
-    // Smooth gradient bar
-    ctx.fillStyle = pal.track;
-    drawRoundRect(ctx, 56, csY + 18, W - 112, 18, 9);
-    ctx.fill();
-    const barGrad = ctx.createLinearGradient(56, 0, W - 56, 0);
-    barGrad.addColorStop(0, pal.gold);
-    barGrad.addColorStop(1, pal.accent);
-    ctx.fillStyle = barGrad;
-    drawRoundRect(ctx, 56, csY + 18, Math.max(18, (W - 112) * basePct), 18, 9);
-    ctx.fill();
-
-    // 9 Circular Progress Ring Cards
-    BASE_BOARDS.forEach((b, i) => {
-      const u = cbMap.get(b.id) || { sq: 0, lk: 0 };
-      const done = u.sq + u.lk;
-      const pct = Math.min(1, done / 72);
-      const isMax = done >= 72;
-      const x = 56 + i * 130.5;
-      const y = csY + 50;
-      const cw = 122;
-      const ch = 104;
-
-      ctx.fillStyle = pal.card;
-      drawRoundRect(ctx, x, y, cw, ch, 12);
-      ctx.fill();
-      ctx.strokeStyle = isMax ? pal.green : pal.borderSoft;
-      ctx.lineWidth = isMax ? 1.6 : 1.1;
-      ctx.stroke();
-
-      // Ring gauge
-      const rcx = x + cw / 2;
-      const rcy = y + 40;
-      const rr = 22;
-      ctx.strokeStyle = pal.track;
-      ctx.lineWidth = 4.5;
-      ctx.beginPath(); ctx.arc(rcx, rcy, rr, 0, Math.PI * 2); ctx.stroke();
-
-      if (pct > 0) {
-        ctx.strokeStyle = isMax ? pal.green : pal.gold;
-        ctx.lineWidth = 4.5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(rcx, rcy, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
-        ctx.stroke();
-        ctx.lineCap = 'butt';
-      }
-
-      ctx.textAlign = 'center';
-      ctx.fillStyle = isMax ? pal.green : pal.text;
-      ctx.font = '800 13px monospace';
-      ctx.fillText(isMax ? 'MAX' : `${done}`, rcx, rcy + 5);
-
-      ctx.fillStyle = pal.sub;
-      ctx.font = '700 13px sans-serif';
-      ctx.fillText(b.name.slice(0, 5), rcx, y + 84);
-      ctx.fillStyle = isMax ? pal.green : pal.gold;
-      ctx.font = '600 11px monospace';
-      ctx.fillText(`${done}/72`, rcx, y + 98);
-      ctx.textAlign = 'left';
-    });
-
-    // 6. SUPPORT SETUP PREVIEW (Servant + CE Dual-Image Cards!)
-    if (hasSupport) {
-      const supY = 1084;
+    if (hasGrands) {
+      curY += 34;
+      const titleY = curY + 14;
       ctx.fillStyle = pal.text;
       ctx.font = '800 24px "Noto Serif SC", "Microsoft YaHei", serif';
-      ctx.fillText(`🤝 常规助战编成预览  (${decks[0].name})`, 56, supY);
+      ctx.fillText(SNAPSHOT.grands?.length ? '✦ 冠位戴冠殿堂  GRAND SERVANTS' : '✦ 主力高练度灵基  TOP SERVANTS', 56, titleY);
 
+      const gridTop = titleY + 22;
+      highlights.forEach((h, i) => {
+        const col = i % 3;
+        const row = Math.floor(i / 3);
+        const x = 56 + col * 396;
+        const y = gridTop + row * 136;
+        const cw = 376;
+        const ch = 120;
+
+        ctx.save();
+        ctx.fillStyle = pal.card;
+        ctx.shadowColor = pal.shadow;
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 4;
+        drawRoundRect(ctx, x, y, cw, ch, 14);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.strokeStyle = pal.borderSoft;
+        ctx.lineWidth = 1.3;
+        drawRoundRect(ctx, x, y, cw, ch, 14);
+        ctx.stroke();
+
+        const imgX = x + 14;
+        const imgY = y + 14;
+        const imgS = 92;
+        const img = CARD_IMG_CACHE.get(h.face);
+        drawClippedImage(ctx, img, imgX, imgY, imgS, imgS, 12, pal, h.slot.slice(-1));
+
+        ctx.strokeStyle = pal.gold2;
+        ctx.lineWidth = 2;
+        drawRoundRect(ctx, imgX, imgY, imgS, imgS, 12);
+        ctx.stroke();
+
+        drawPill(ctx, imgX + 4, imgY + 4, `宝${h.np}`, 'rgba(10,20,40,0.82)', '#fde09e', '800 12px monospace', 6, 19);
+        const lvStr = `Lv.${h.lv}`;
+        ctx.font = '800 12px monospace';
+        const lvW = ctx.measureText(lvStr).width + 12;
+        drawPill(ctx, imgX + imgS - lvW - 4, imgY + imgS - 23, lvStr, 'rgba(10,20,40,0.84)', '#ffffff', '800 12px monospace', 6, 19);
+
+        const tx = imgX + imgS + 14;
+        const maxTw = cw - imgS - 40;
+        drawPill(ctx, tx, y + 14, h.slot, pal.accentSoft, pal.accent, '700 12px sans-serif', 8, 21);
+
+        const bondBg = h.bond >= 10 ? pal.goldSoft : pal.card2;
+        const bondFg = h.bond >= 10 ? pal.gold : pal.sub;
+        const bondStr = `♥ 绊${h.bond}`;
+        ctx.font = '700 12px monospace';
+        const bw = ctx.measureText(bondStr).width + 16;
+        drawPill(ctx, x + cw - bw - 12, y + 14, bondStr, bondBg, bondFg, '700 12px monospace', 8, 21);
+
+        ctx.fillStyle = pal.text;
+        ctx.font = '800 20px "Noto Serif SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(fitText(ctx, h.name, maxTw), tx, y + 66);
+
+        drawPill(ctx, tx, y + 82, `技能 ${h.sk}`, pal.card2, pal.sub, '700 13px monospace', 9, 23);
+      });
+      curY += grandsBlockH;
+    }
+
+    // 5. CLASS SCORE VISUAL PROGRESS
+    if (cfg.showClassBoard) {
+      curY += 34;
+      const csY = curY + 24;
+      const cbMap = new Map((SNAPSHOT.classBoards || []).map(b => [b.id, b]));
+      let baseDone = 0;
+      BASE_BOARDS.forEach(b => {
+        const u = cbMap.get(b.id) || { sq: 0, lk: 0 };
+        baseDone += u.sq + u.lk;
+      });
+      const baseTotal = BASE_BOARDS.length * 72;
+      const basePct = baseDone / baseTotal;
+
+      ctx.fillStyle = pal.text;
+      ctx.font = '800 24px "Noto Serif SC", "Microsoft YaHei", serif';
+      ctx.fillText('✶ 职阶星图总进度', 56, csY);
+      drawPill(ctx, 276, csY - 22, `${baseDone} / ${baseTotal} (${(basePct * 100).toFixed(1)}%)`, pal.goldSoft, pal.gold, '800 15px monospace', 12, 26);
+
+      ctx.fillStyle = pal.track;
+      drawRoundRect(ctx, 56, csY + 18, W - 112, 18, 9);
+      ctx.fill();
+      const barGrad = ctx.createLinearGradient(56, 0, W - 56, 0);
+      barGrad.addColorStop(0, pal.gold);
+      barGrad.addColorStop(1, pal.accent);
+      ctx.fillStyle = barGrad;
+      drawRoundRect(ctx, 56, csY + 18, Math.max(18, (W - 112) * basePct), 18, 9);
+      ctx.fill();
+
+      BASE_BOARDS.forEach((b, i) => {
+        const u = cbMap.get(b.id) || { sq: 0, lk: 0 };
+        const done = u.sq + u.lk;
+        const pct = Math.min(1, done / 72);
+        const isMax = done >= 72;
+        const x = 56 + i * 130.5;
+        const y = csY + 50;
+        const cw = 122;
+        const ch = 104;
+
+        ctx.fillStyle = pal.card;
+        drawRoundRect(ctx, x, y, cw, ch, 12);
+        ctx.fill();
+        ctx.strokeStyle = isMax ? pal.green : pal.borderSoft;
+        ctx.lineWidth = isMax ? 1.6 : 1.1;
+        ctx.stroke();
+
+        const rcx = x + cw / 2;
+        const rcy = y + 40;
+        const rr = 22;
+        ctx.strokeStyle = pal.track;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.arc(rcx, rcy, rr, 0, Math.PI * 2); ctx.stroke();
+
+        if (pct > 0) {
+          ctx.strokeStyle = isMax ? pal.green : pal.gold;
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(rcx, rcy, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+          ctx.stroke();
+          ctx.lineCap = 'butt';
+        }
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = isMax ? pal.green : pal.text;
+        ctx.font = '800 13px monospace';
+        ctx.fillText(isMax ? 'MAX' : `${done}`, rcx, rcy + 5);
+
+        ctx.fillStyle = pal.sub;
+        ctx.font = '700 13px sans-serif';
+        ctx.fillText(b.name.slice(0, 5), rcx, y + 84);
+        ctx.fillStyle = isMax ? pal.green : pal.gold;
+        ctx.font = '600 11px monospace';
+        ctx.fillText(`${done}/72`, rcx, y + 98);
+        ctx.textAlign = 'left';
+      });
+      curY += classBoardH;
+    }
+
+    // 6. OPTIONAL RAID BREAKDOWN SECTION
+    if (raidEv) {
+      curY += 34;
+      const raidY = curY + 24;
+      const evTitle = getEventName(raidEv.eventId);
+      ctx.fillStyle = pal.text;
+      ctx.font = '800 24px "Noto Serif SC", "Microsoft YaHei", serif';
+      ctx.fillText(`🏛 柱子战讨伐战绩  ·  ${fitText(ctx, evTitle, 520)}`, 56, raidY);
+
+      const sortedPillars = [...(raidEv.pillars || [])].sort((a, b) => b.kills - a.kills);
+      const topPillar = sortedPillars[0];
+      const raidKpis = [
+        { k: '累计刷柱总数', v: `${fmt(raidEv.totalKills)} 次`, s: `共 ${sortedPillars.length} 根柱子`, c: pal.gold },
+        { k: '主力讨伐柱子', v: fitText(ctx, topPillar ? topPillar.name : '—', 320), s: topPillar ? `单柱 ${fmt(topPillar.kills)} 次` : '暂无', c: pal.accent },
+        { k: '预计 QP 收益', v: `${((raidEv.totalKills * 2.5e6) / 1e8).toFixed(2)} 亿`, s: '按 250万 QP/次 估算', c: pal.green },
+      ];
+      raidKpis.forEach((rk, i) => {
+        const x = 56 + i * 396;
+        const y = raidY + 18;
+        const cw = 376;
+        const ch = 92;
+        ctx.fillStyle = pal.card;
+        drawRoundRect(ctx, x, y, cw, ch, 12);
+        ctx.fill();
+        ctx.strokeStyle = pal.borderSoft;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = rk.c;
+        drawRoundRect(ctx, x + 14, y, 44, 4, 2);
+        ctx.fill();
+        ctx.fillStyle = pal.sub;
+        ctx.font = '600 14px sans-serif';
+        ctx.fillText(rk.k, x + 16, y + 28);
+        ctx.fillStyle = pal.text;
+        ctx.font = '800 22px monospace';
+        ctx.fillText(rk.v, x + 16, y + 58);
+        ctx.fillStyle = pal.sub;
+        ctx.font = '500 13px sans-serif';
+        ctx.fillText(rk.s, x + 16, y + 80);
+      });
+
+      const top4 = sortedPillars.slice(0, 4);
+      const maxK = Math.max(1, top4[0]?.kills || 1);
+      top4.forEach((p, i) => {
+        const x = 56 + i * 296;
+        const y = raidY + 124;
+        const cw = 280;
+        const ch = 64;
+        ctx.fillStyle = pal.card2;
+        drawRoundRect(ctx, x, y, cw, ch, 10);
+        ctx.fill();
+        ctx.strokeStyle = pal.borderSoft;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = pal.text;
+        ctx.font = '700 14px sans-serif';
+        ctx.fillText(fitText(ctx, p.name, 165), x + 12, y + 26);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = pal.gold;
+        ctx.font = '800 15px monospace';
+        ctx.fillText(`${fmt(p.kills)} 次`, x + cw - 12, y + 26);
+        ctx.textAlign = 'left';
+
+        ctx.fillStyle = pal.track;
+        drawRoundRect(ctx, x + 12, y + 40, cw - 24, 8, 4);
+        ctx.fill();
+        ctx.fillStyle = pal.gold;
+        drawRoundRect(ctx, x + 12, y + 40, Math.max(8, (cw - 24) * (p.kills / maxK)), 8, 4);
+        ctx.fill();
+      });
+      curY += raidBlockH;
+    }
+
+    // 7. OPTIONAL HIGHLIGHTS (CE / BOND CE / MINE RADAR / MYSTIC CODES)
+    if (cfg.showHighlights) {
+      curY += 34;
+      const hlY = curY + 24;
+      ctx.fillStyle = pal.text;
+      ctx.font = '800 24px "Noto Serif SC", "Microsoft YaHei", serif';
+      ctx.fillText('💎 礼装储备与深度速览', 56, hlY);
+
+      const min = SNAPSHOT.mining || {};
+      const allMlb = Object.values(min.ceMap || {}).filter(rec => rec && rec.mlbCount > 0 && !getEquipInfo(rec.id).isBond);
+      const lv100Ce = allMlb.filter(rec => rec.maxLv >= 100).length;
+      const estSq = (min.unplayedSvtQuestCount || 0) * 2 + Math.max(0, (min.unplayedOpenCount || 0) - (min.unplayedSvtQuestCount || 0));
+      const mcs = min.mysticCodes || [];
+      const maxMc = mcs.filter(x => x.lv >= 10).length;
+
+      const items = [
+        { k: '满破礼装 / 百级', v: `${allMlb.length} / ${lv100Ce}`, s: '不含羁绊礼装', c: pal.gold },
+        { k: '满绊礼装收集', v: `${min.bondCeCollected || 0} 张`, s: `羁绊 10+ 共 ${svts.filter(s => s.bond >= 10).length} 位`, c: pal.rose },
+        { k: '迦勒底矿脉估产', v: `~${fmt(estSq)} 石`, s: `未通副本 ${fmt(min.unplayedOpenCount || 0)} 个`, c: pal.accent },
+        { k: '魔术礼装满级', v: `${maxMc} / ${mcs.length}`, s: '御主礼装 Lv.10 进度', c: pal.green },
+      ];
+      items.forEach((it, i) => {
+        const x = 56 + i * 296;
+        const y = hlY + 18;
+        const cw = 280;
+        const ch = 90;
+        ctx.fillStyle = pal.card;
+        drawRoundRect(ctx, x, y, cw, ch, 12);
+        ctx.fill();
+        ctx.strokeStyle = pal.borderSoft;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = it.c;
+        drawRoundRect(ctx, x + 14, y, 42, 4, 2);
+        ctx.fill();
+        ctx.fillStyle = pal.sub;
+        ctx.font = '600 14px sans-serif';
+        ctx.fillText(it.k, x + 16, y + 28);
+        ctx.fillStyle = pal.text;
+        ctx.font = '800 24px monospace';
+        ctx.fillText(it.v, x + 16, y + 58);
+        ctx.fillStyle = pal.sub;
+        ctx.font = '500 13px sans-serif';
+        ctx.fillText(it.s, x + 16, y + 80);
+      });
+      curY += highlightsH;
+    }
+
+    // 8. SUPPORT SETUP PREVIEW (Servant + CE Dual-Image Cards)
+    if (hasSupport) {
+      curY += 34;
+      const supY = curY + 14;
+      ctx.fillStyle = pal.text;
+      ctx.font = '800 24px "Noto Serif SC", "Microsoft YaHei", serif';
+      ctx.fillText(`🤝 常规助战编成预览  (${chosenDeck.name || '助战1'})`, 56, supY);
+
+      const gridTop = supY + 22;
       supportSlots.forEach((sl, i) => {
         const col = i % 3;
         const row = Math.floor(i / 3);
         const x = 56 + col * 396;
-        const y = supY + 22 + row * 134;
+        const y = gridTop + row * 134;
         const cw = 376;
         const ch = 118;
 
@@ -600,7 +978,6 @@ async function renderMasterCardPreview() {
         const sInfo = getSvtInfo(sl.svtId);
         const cInfo = sl.ceId ? getEquipInfo(sl.ceId) : { name: '未装备礼装', face: '' };
 
-        // Servant Portrait (82x82)
         const sx = x + 14;
         const sy = y + 18;
         drawClippedImage(ctx, CARD_IMG_CACHE.get(sInfo.face), sx, sy, 82, 82, 11, pal, '★');
@@ -609,7 +986,6 @@ async function renderMasterCardPreview() {
         drawRoundRect(ctx, sx, sy, 82, 82, 11);
         ctx.stroke();
 
-        // Overlapping CE Thumbnail (46x46) at bottom-right of Servant portrait
         if (sl.ceId) {
           const cx = sx + 54;
           const cy = sy + 44;
@@ -626,7 +1002,6 @@ async function renderMasterCardPreview() {
           }
         }
 
-        // Right info column
         const tx = sx + 112;
         const maxTw = cw - 140;
         const clsName = SUPPORT_CLASS_NAMES[sl.classId] || '助战';
@@ -639,30 +1014,44 @@ async function renderMasterCardPreview() {
         ctx.font = '800 18px "Noto Serif SC", "Microsoft YaHei", sans-serif';
         ctx.fillText(fitText(ctx, sInfo.name, maxTw), tx, y + 63);
 
-        // CE label
         ctx.fillStyle = pal.sub;
         ctx.font = '600 13px sans-serif';
         const ceLabel = `${cInfo.name}${sl.ceMlb ? ' [满破]' : ''}`;
         ctx.fillText(fitText(ctx, ceLabel, maxTw), tx, y + 92);
       });
+      curY += supportBlockH;
     }
 
-    // 7. FOOTER
+    // 9. FOOTER
     ctx.fillStyle = pal.sub;
     ctx.font = '600 14px monospace';
-    ctx.fillText(`CHALDEAS OFFLINE TERMINAL  ·  FGO Chaldea Kit`, 56, H - 46);
+    ctx.fillText('CHALDEAS OFFLINE TERMINAL  ·  FGO Chaldea Kit', 56, H - 46);
     ctx.textAlign = 'right';
     ctx.fillText(`Snapshot: ${m.capturedAt || new Date().toISOString().slice(0, 10)}`, W - 56, H - 46);
     ctx.textAlign = 'left';
   };
 
-  // Immediate first paint (uses cached images / crisp placeholders), then re-paint once CORS portraits load
+  // Immediate first paint, then load missing portraits via CORS-safe fetch/blob loader
   drawPoster();
-  const pending = [...urls].filter(u => !CARD_IMG_CACHE.has(u));
-  if (pending.length > 0) {
-    await Promise.all(pending.map(u => loadCorsImage(u)));
-    drawPoster();
+  const allUrls = [...urls];
+  const pending = allUrls.filter(u => !(CARD_IMG_CACHE.get(u)?.naturalWidth > 0));
+  if (pending.length === 0) {
+    updateImgStatus(allUrls.length, allUrls.length, true);
+    return;
   }
+
+  let loadedNow = allUrls.length - pending.length;
+  updateImgStatus(loadedNow, allUrls.length, false);
+
+  await Promise.all(pending.map(async (u) => {
+    const img = await loadCorsImage(u, 10000);
+    if (img && img.naturalWidth > 0) loadedNow++;
+    updateImgStatus(loadedNow, allUrls.length, false);
+  }));
+
+  if (seq !== _cardRenderSeq) return;
+  drawPoster();
+  updateImgStatus(loadedNow, allUrls.length, true);
 }
 
 async function downloadMasterCardPng() {
@@ -673,7 +1062,7 @@ async function downloadMasterCardPng() {
     const dataUrl = canvas.toDataURL('image/png');
     const a = document.createElement('a');
     a.download = `chaldea_master_card_${SNAPSHOT.master.uid || 'master'}.png`;
-    if (window.ArchiveFiles) return ArchiveFiles.save(a.download,dataUrl.split(',')[1]);
+    if (window.ArchiveFiles) return ArchiveFiles.save(a.download, dataUrl.split(',')[1]);
     a.href = dataUrl;
     document.body.appendChild(a);
     a.click();

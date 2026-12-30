@@ -112,7 +112,7 @@ function renderMaterials() {
     return `
       <div class="mat-plan-item ${e.deficit === 0 ? 'done' : ''}">
         <div class="mat-card-top">
-          <img class="mat-icon" src="${e.icon}" alt="${e.name}" loading="lazy" decoding="async" />
+          <img class="mat-icon" crossorigin="anonymous" src="${e.icon}" alt="${e.name}" loading="lazy" decoding="async" />
           <div class="mat-info">
             <div class="mat-name">${e.name}</div>
             <div class="mat-num-row">
@@ -143,7 +143,7 @@ function renderMaterials() {
     return `
       <div class="mat-card ${isLow ? 'low' : ''}">
         <div class="mat-card-top">
-          <img class="mat-icon" src="${info[1]}" alt="${info[0]}" loading="lazy" decoding="async" />
+          <img class="mat-icon" crossorigin="anonymous" src="${info[1]}" alt="${info[0]}" loading="lazy" decoding="async" />
           <div class="mat-info">
             <div class="mat-name">${info[0]}</div>
             <div class="mat-num-row"><div class="mat-num">${fmt(num)}</div>${isLow ? '<span class="pill-tag pill-red">偏低</span>' : ''}</div>
@@ -174,7 +174,7 @@ function renderMaterials() {
     return `
       <div class="mat-card ${lvl} ${plannedTarget > 0 ? 'planned' : ''}">
         <div class="mat-card-top">
-          <img class="mat-icon" src="${m.icon}" alt="${m.name}" loading="lazy" decoding="async" />
+          <img class="mat-icon" crossorigin="anonymous" src="${m.icon}" alt="${m.name}" loading="lazy" decoding="async" />
           <div class="mat-info">
             <div class="mat-name">${m.name}</div>
             <div class="mat-num-row"><div class="mat-num">${fmt(m.num)}</div><span class="mat-badge">${statusLabel}</span></div>

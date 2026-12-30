@@ -28,7 +28,7 @@ function buildServantCardHtml(s) {
     <div class="svt-card ${rCls}">
       <div class="svt-card-head">
         <div class="avatar-wrap r${s.info.rarity}">
-          <img class="svt-avatar" src="${s.info.face || fallback}" alt="${s.info.name}" loading="lazy" decoding="async"
+          <img class="svt-avatar" crossorigin="anonymous" src="${s.info.face || fallback}" alt="${s.info.name}" loading="lazy" decoding="async"
             onload="this.parentElement.classList.add('loaded')"
             onerror="this.onerror=null;this.src='${fallback}';this.parentElement.classList.add('loaded')" />
         </div>
@@ -165,14 +165,14 @@ function renderEnhancement() {
       if (codeVal === -1) ccHtml = '<div class="cc-empty" style="color:var(--cyan)">已开槽·空</div>';
       else if (typeof codeVal === 'string' && CC_DICT[codeVal]) {
         const cc = CC_DICT[codeVal];
-        ccHtml = `<img src="${cc[2]}" alt="${cc[0]}" loading="lazy" decoding="async" /><div class="cc-name" title="${cc[0]}">${cc[0]}</div>`;
+        ccHtml = `<img crossorigin="anonymous" src="${cc[2]}" alt="${cc[0]}" loading="lazy" decoding="async" /><div class="cc-name" title="${cc[0]}">${cc[0]}</div>`;
       }
       return `<div class="cmd-slot ${meta.cls}"><div class="cmd-top"><span class="cmd-type">${meta.label}</span><span class="paw-badge ${pawCls}">+${paw}</span></div><div class="cc-box">${ccHtml}</div></div>`;
     }).join('');
     return `
       <div class="enh-row">
         <div class="enh-svt-head">
-          <img class="svt-avatar r${s.info.rarity}" src="${s.info.face || fallback}" alt="${s.info.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${fallback}'" />
+          <img class="svt-avatar r${s.info.rarity}" crossorigin="anonymous" src="${s.info.face || fallback}" alt="${s.info.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${fallback}'" />
           <div style="min-width:0">
             <div style="font-family:var(--font-serif);font-size:13.5px;font-weight:700;color:var(--gold-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.isGrand ? '👑 ' : ''}${s.info.name}</div>
             <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-sub)">Lv.${s.lv} · ★${s.info.rarity} · ${CLASS_CN[s.info.cls] || s.info.cls}</div>
@@ -201,7 +201,7 @@ function renderEnhancement() {
     return `
       <div class="append-card">
         <div style="display:flex;align-items:center;gap:10px">
-          <img class="svt-avatar r${s.info.rarity}" style="width:42px;height:42px" src="${s.info.face || fallback}" alt="${s.info.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${fallback}'" />
+          <img class="svt-avatar r${s.info.rarity}" crossorigin="anonymous" style="width:42px;height:42px" src="${s.info.face || fallback}" alt="${s.info.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${fallback}'" />
           <div style="min-width:0;flex:1">
             <div style="font-family:var(--font-serif);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.isGrand ? '👑 ' : ''}${s.info.name}</div>
             <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-sub)">Lv.${s.lv} · 宝${s.np} · 硬币 ${s.coins}</div>

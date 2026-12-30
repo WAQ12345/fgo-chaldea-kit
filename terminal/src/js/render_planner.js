@@ -128,7 +128,7 @@ function renderClairvoyance() {
     const owned = SVT_INDEX.find(s => s.id === item.sid);
     return `
       <div class="chk-card">
-        <img src="${info.face || classCrestDataUri(info.cls)}" alt="${info.name}" loading="lazy" decoding="async" />
+        <img crossorigin="anonymous" src="${info.face || classCrestDataUri(info.cls)}" alt="${info.name}" loading="lazy" decoding="async" />
         <div style="min-width:0;flex:1">
           <div style="font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${info.name}</div>
           <div style="font-size:11px;color:var(--text-sub);font-family:var(--font-mono)">${p.label} · ${(p.qp / 1e8).toFixed(1)}亿QP ${owned ? '· 已持有' : '· 未持有'}</div>
@@ -251,7 +251,7 @@ function renderGrailPlanner() {
 
   document.getElementById('grailResultArea').innerHTML = `
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
-      <img class="svt-avatar" src="${s.info.face || classCrestDataUri(s.info.cls)}" alt="${s.info.name}" />
+      <img class="svt-avatar" crossorigin="anonymous" src="${s.info.face || classCrestDataUri(s.info.cls)}" alt="${s.info.name}" />
       <div>
         <div style="font-family:var(--font-serif);font-size:16px;font-weight:700;color:var(--gold-bright)">${s.info.name}</div>
         <div style="font-size:12px;color:var(--text-sub);font-family:var(--font-mono)">Lv.${s.lv} → Lv.${targetLv} · 硬币 ${s.coins} · 羁绊 ${s.bond}/15</div>
@@ -310,7 +310,7 @@ function render310AndCsAction() {
   document.getElementById('loreActionTag').textContent = `未310五星 ${not310.length} 位 · 结晶 ${lores}`;
   document.getElementById('ssrNot310Grid').innerHTML = not310.slice(0, 12).map(s => {
     const needLore = (s.s1 < 10 ? 1 : 0) + (s.s2 < 10 ? 1 : 0) + (s.s3 < 10 ? 1 : 0);
-    return `<div class="chk-card"><img src="${s.info.face || classCrestDataUri(s.info.cls)}" loading="lazy" decoding="async" /><div style="min-width:0"><div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.info.name}</div><div style="font-family:var(--font-mono);font-size:11px;color:var(--text-sub)">Lv.${s.lv} · ${s.s1}/${s.s2}/${s.s3} · 缺${needLore}结晶</div></div></div>`;
+    return `<div class="chk-card"><img crossorigin="anonymous" src="${s.info.face || classCrestDataUri(s.info.cls)}" loading="lazy" decoding="async" /><div style="min-width:0"><div style="font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.info.name}</div><div style="font-family:var(--font-mono);font-size:11px;color:var(--text-sub)">Lv.${s.lv} · ${s.s1}/${s.s2}/${s.s3} · 缺${needLore}结晶</div></div></div>`;
   }).join('') || '<div style="color:var(--green);font-size:12.5px">✦ 全部五星从者均已 310！</div>';
 
   const cbMap = new Map((SNAPSHOT.classBoards || []).map(b => [b.id, b]));
@@ -339,7 +339,7 @@ function renderBondMining() {
   document.getElementById('bondMiningBody').innerHTML = candidates.map(s => `
     <tr>
       <td><input type="checkbox" ${bondCheckedSet.has(s.id) ? 'checked' : ''} onchange="toggleBondCheck('${s.id}')" /></td>
-      <td style="display:flex;align-items:center;gap:8px"><img src="${s.info.face || classCrestDataUri(s.info.cls)}" style="width:32px;height:32px;border-radius:5px" loading="lazy" decoding="async" /><b>${s.info.name}</b></td>
+      <td style="display:flex;align-items:center;gap:8px"><img crossorigin="anonymous" src="${s.info.face || classCrestDataUri(s.info.cls)}" style="width:32px;height:32px;border-radius:5px" loading="lazy" decoding="async" /><b>${s.info.name}</b></td>
       <td style="font-family:var(--font-mono)">★${s.info.rarity} ${CLASS_CN[s.info.cls] || s.info.cls}</td>
       <td><span class="mbadge ${s.bond >= 10 ? 'pink' : 'gold'}">Lv.${s.bond}</span></td>
       <td style="font-family:var(--font-mono)">${fmt(s.bondExp)}</td>
