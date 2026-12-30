@@ -11,7 +11,7 @@ const CLASS_CN = {
   caster: '魔术师', assassin: '暗匿者', berserker: '狂战士',
   shielder: '盾兵', ruler: '裁定者', alterEgo: '他人格',
   avenger: '复仇者', moonCancer: '月之癌', foreigner: '降临者',
-  pretender: '伪装者', beast: '兽', beastEresh: '兽(艾蕾)', unBeastOlgaMarie: 'U-兽'
+  pretender: '伪装者', beast: '兽', beastEresh: '兽(艾蕾)', beastVII: '兽Ⅶ', unBeastOlgaMarie: 'U-兽'
 };
 
 const SUPPORT_CLASS_NAMES = ['全职阶', '剑士', '弓兵', '枪兵', '骑兵', '魔术师', '暗匿者', '狂战士', '额外职阶'];
