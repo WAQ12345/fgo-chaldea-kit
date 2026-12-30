@@ -118,6 +118,12 @@ public final class CaptureEngineTest {
 
         // 4. Host routing checks
         assertTrue(FgoPayloadDecoder.shouldMitmHost("line3-s2-bili-fate.bilibiligame.net", false), "MITM FGO CN");
+        assertTrue(FgoPayloadDecoder.shouldMitmHost("le1-bili-fate.bilibiligame.net", false), "MITM FGO CN le1");
+        assertTrue(!FgoPayloadDecoder.shouldMitmHost("line1-patch-fate.bilibiligame.net", false), "Passthrough patch CDN 1");
+        assertTrue(!FgoPayloadDecoder.shouldMitmHost("line4-patch-fate.bilibiligame.net", false), "Passthrough patch CDN 4");
+        assertTrue(!FgoPayloadDecoder.shouldMitmHost("line1-log.biligame.net", false), "Passthrough telemetry log");
+        assertTrue(!FgoPayloadDecoder.shouldMitmHost("dataflow.biliapi.com", false), "Passthrough dataflow");
+        assertTrue(!FgoPayloadDecoder.shouldMitmHost("p.biligame.com", false), "Passthrough static CDN");
         assertTrue(!FgoPayloadDecoder.shouldMitmHost("static.atlasacademy.io", false), "Passthrough Atlas");
         assertTrue(!FgoPayloadDecoder.shouldMitmHost("weixin.qq.com", false), "Passthrough WeChat");
         assertTrue(!FgoPayloadDecoder.isToploginRequest("log2billions.bilibiligame.net", "/toplogin", ""), "Ignore telemetry");
@@ -229,7 +235,14 @@ public final class CaptureEngineTest {
             byte[] resp3 = httpsGetViaProxy(proxyPort, mockPort, "/non-fgo", proxyTrustsUpstreamCtx);
             assertEquals(new String(wirePayload, StandardCharsets.US_ASCII), new String(resp3, StandardCharsets.US_ASCII),
                     "Non-FGO passthrough sees original upstream cert untouched");
-            System.out.println("[PASS] Live HTTPS MITM (Content-Length + Chunked) + Selective Passthrough");
+
+            // 3. Test passthrough-only drain mode: even with captureAllHosts=true, client sees upstream cert untouched
+            proxy.setCaptureAllHosts(true);
+            proxy.setPassthroughOnly(true);
+            byte[] resp4 = httpsGetViaProxy(proxyPort, mockPort, "/rongame_master/ac.php?_key=toplogin", proxyTrustsUpstreamCtx);
+            assertEquals(new String(wirePayload, StandardCharsets.US_ASCII), new String(resp4, StandardCharsets.US_ASCII),
+                    "Passthrough-only drain mode bypasses MITM even when captureAllHosts=true");
+            System.out.println("[PASS] Live HTTPS MITM (Content-Length + Chunked) + Selective & Drain Passthrough");
         } finally {
             proxy.stop();
             mockServer.close();

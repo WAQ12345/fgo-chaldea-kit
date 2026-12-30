@@ -19,8 +19,10 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Foreground Service managing the Root CA hot-injection, 127.0.0.1 read-only MITM proxy,
@@ -38,6 +40,7 @@ public final class CaptureService extends Service {
     private static final int NOTIF_CAPTURED_ID = 1002;
     private static final int PREFERRED_PORT = 18080;
     private static final int MAX_LOGS = 80;
+    private static final long AUTO_STOP_DRAIN_MS = 8_000L;
 
     public interface StateListener {
         void onStateChanged();
@@ -50,13 +53,18 @@ public final class CaptureService extends Service {
     public static volatile boolean running = false;
     public static volatile boolean busy = false;
     public static volatile int activePort = 0;
-    public static volatile String statusText = "Root 抓包就绪";
+    static final String ROOT_UNCHECKED = "Root 未检查";
+    public static volatile String statusText = ROOT_UNCHECKED;
+    static volatile boolean rootDenied = false;
     public static volatile String lastError = "";
     public static volatile File pendingImportFile = null;
     public static volatile String pendingImportMaster = "";
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Object drainLock = new Object();
     private LocalMitmProxy proxy;
+    private LocalMitmProxy drainingProxy;
+    private CountDownLatch drainLatch;
 
     public static void addListener(StateListener l) {
         LISTENERS.addIfAbsent(l);
@@ -163,7 +171,7 @@ public final class CaptureService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? ACTION_START : intent.getAction();
-        if (ACTION_STOP.equals(action)) {
+        if (ACTION_STOP.equals(action) || ACTION_RECOVER_NETWORK.equals(action)) {
             worker.execute(this::stopCaptureAndSelf);
             return START_NOT_STICKY;
         }
@@ -172,11 +180,15 @@ public final class CaptureService extends Service {
             worker.execute(() -> {
                 busy = true;
                 lastError = "";
+                rootDenied = false;
                 statusText = "正在注入系统证书…";
                 notifyListeners();
                 try {
                     RootShell.RootStatus root = RootShell.checkRoot();
-                    if (!root.available) throw new IllegalStateException(root.detail);
+                    if (!root.available) {
+                        rootDenied = true;
+                        throw new IllegalStateException(root.detail);
+                    }
                     appendLog(root.detail);
                     CertAuthority ca = CertAuthority.loadOrCreate(getCaDir(this));
                     File pemFile = new File(getCaDir(this), "ca_cert.pem");
@@ -195,19 +207,6 @@ public final class CaptureService extends Service {
             });
             return START_NOT_STICKY;
         }
-        if (ACTION_RECOVER_NETWORK.equals(action)) {
-            worker.execute(() -> {
-                stopProxyOnly();
-                boolean ok = RootShell.clearProxyForce();
-                File sf = getProxySessionFile(this);
-                if (sf.exists()) sf.delete();
-                statusText = ok ? "已强制恢复系统网络" : "恢复网络失败（请检查 Root）";
-                appendLog(statusText);
-                notifyListeners();
-                stopSelf();
-            });
-            return START_NOT_STICKY;
-        }
 
         // ACTION_START
         promoteForeground("正在初始化本地抓包引擎…");
@@ -217,13 +216,16 @@ public final class CaptureService extends Service {
 
     private void startCapture() {
         if (running || busy) return;
+        cancelDrainNow();
         busy = true;
         lastError = "";
+        rootDenied = false;
         statusText = "正在检测 Root 与系统证书…";
         notifyListeners();
         try {
             RootShell.RootStatus root = RootShell.checkRoot();
             if (!root.available) {
+                rootDenied = true;
                 throw new IllegalStateException(root.detail);
             }
             appendLog(root.detail);
@@ -271,13 +273,18 @@ public final class CaptureService extends Service {
             }
         } catch (Exception e) {
             stopProxyOnly();
-            RootShell.restoreProxy(getProxySessionFile(this));
+            RootShell.RestoreResult recovery = RootShell.restoreProxy(getProxySessionFile(this));
             running = false;
             activePort = 0;
             lastError = e.getMessage() == null ? e.toString() : e.getMessage();
             String firstLine = lastError.split("\\r?\\n", 2)[0];
-            statusText = firstLine.contains("Root") ? "未开启 Root（点一键抓包看指引）" : ("启动失败：" + firstLine);
-            appendLog("启动失败: " + firstLine);
+            statusText = rootDenied ? "Root 未授权 · 可导入档案" : ("启动失败：" + firstLine);
+            if (!recovery.safe) {
+                statusText = recovery.message;
+                rootDenied = false;
+                lastError = recovery.message;
+            }
+            appendLog(statusText);
             busy = false;
             notifyListeners();
             stopSelf();
@@ -298,67 +305,149 @@ public final class CaptureService extends Service {
         showCapturedNotification(finalLabel, savedFile.getName());
         notifyCaptured(savedFile, finalLabel);
         if (isAutoStopEnabled(this)) {
-            appendLog("已开启「捕获后自动停止」，正在恢复系统网络…");
-            worker.execute(() -> {
-                stopCaptureInternal("已捕获 " + finalLabel + "，网络已恢复");
-                stopSelf();
-            });
+            appendLog("已开启「捕获后自动停止」，正在恢复原代理（保留短时直通缓冲避免中断游戏下载）…");
+            worker.execute(() -> stopAfterCaptureWithDrain("已捕获 " + finalLabel));
         } else {
             statusText = "已捕获 " + finalLabel + "（继续监听中）";
             notifyListeners();
         }
     }
 
+    private void cancelDrainNow() {
+        LocalMitmProxy toStop;
+        CountDownLatch latch;
+        synchronized (drainLock) {
+            toStop = drainingProxy;
+            latch = drainLatch;
+            drainingProxy = null;
+            drainLatch = null;
+        }
+        if (latch != null) latch.countDown();
+        if (toStop != null) toStop.stop();
+    }
+
+    private void stopAfterCaptureWithDrain(String finalStatus) {
+        if (!running && proxy == null) return;
+        busy = true;
+        lastError = "";
+        statusText = "正在核对代理快照…";
+        notifyListeners();
+
+        LocalMitmProxy handoff = proxy;
+        proxy = null;
+        if (handoff != null) {
+            handoff.setPassthroughOnly(true);
+        }
+
+        // Restore global proxy FIRST so Android stops routing new sessions here,
+        // while keeping the socket alive briefly in pure TCP passthrough for in-flight FGO connections.
+        RootShell.RestoreResult result = RootShell.restoreProxy(getProxySessionFile(this));
+        running = false;
+        activePort = 0;
+        statusText = result.safe && !finalStatus.isEmpty()
+                ? finalStatus + " · " + result.message : result.message;
+        appendLog(statusText);
+        busy = false;
+        notifyListeners();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+
+        if (handoff == null) {
+            stopSelf();
+            return;
+        }
+
+        CountDownLatch latch = new CountDownLatch(1);
+        synchronized (drainLock) {
+            drainingProxy = handoff;
+            drainLatch = latch;
+        }
+        Thread drainThread = new Thread(() -> {
+            try {
+                latch.await(AUTO_STOP_DRAIN_MS, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException ignored) {
+            } finally {
+                boolean shouldStop = false;
+                synchronized (drainLock) {
+                    if (drainingProxy == handoff) {
+                        drainingProxy = null;
+                        drainLatch = null;
+                        shouldStop = true;
+                    }
+                }
+                if (shouldStop) {
+                    handoff.stop();
+                    try {
+                        if (!worker.isShutdown()) {
+                            worker.execute(() -> {
+                                if (!running && !busy && proxy == null) {
+                                    stopSelf();
+                                }
+                            });
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }, "chaldea-proxy-drain");
+        drainThread.setDaemon(true);
+        drainThread.start();
+    }
+
     private void stopProxyOnly() {
+        cancelDrainNow();
         if (proxy != null) {
             proxy.stop();
             proxy = null;
         }
     }
 
+    // Called on the activity IO worker. Recheck ownership under the same lock as enableLocalProxy.
+    static void recoverIfIdle(Context context) {
+        synchronized (RootShell.class) {
+            if (running || busy) return;
+            RootShell.RestoreResult result = RootShell.restoreProxy(getProxySessionFile(context));
+            if (result == RootShell.RestoreResult.NONE || running || busy) return;
+            statusText = result.message;
+            appendLog(statusText);
+        }
+    }
+
     private void stopCaptureInternal(String finalStatus) {
         busy = true;
+        lastError = "";
+        statusText = "正在核对代理快照…";
         notifyListeners();
         stopProxyOnly();
-        boolean restored = RootShell.restoreProxy(getProxySessionFile(this));
+        RootShell.RestoreResult result = RootShell.restoreProxy(getProxySessionFile(this));
         running = false;
         activePort = 0;
-        statusText = restored ? finalStatus : (finalStatus + "（请点紧急恢复网络）");
-        appendLog(restored ? "系统五键代理已还原，网络已恢复正常。" : "警告：系统代理恢复读回异常，建议点「强制恢复网络」。");
+        statusText = result.safe && !finalStatus.isEmpty()
+                ? finalStatus + " · " + result.message : result.message;
+        appendLog(statusText);
         busy = false;
         notifyListeners();
     }
 
     private void stopCaptureAndSelf() {
-        stopCaptureInternal("已停止抓包，网络已恢复");
+        stopCaptureInternal(running || proxy != null ? "已停止抓包" : "");
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
     }
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        if (running) {
-            stopProxyOnly();
-            RootShell.restoreProxy(getProxySessionFile(this));
-            running = false;
-            activePort = 0;
-            statusText = "已停止抓包，网络已恢复";
-            notifyListeners();
-        }
-        stopSelf();
+        worker.execute(this::stopCaptureAndSelf);
         super.onTaskRemoved(rootIntent);
     }
 
     @Override
     public void onDestroy() {
-        if (running || proxy != null) {
-            stopProxyOnly();
-            RootShell.restoreProxy(getProxySessionFile(this));
-            running = false;
-            activePort = 0;
-            notifyListeners();
-        }
-        worker.shutdownNow();
+        // Serialize teardown after an in-flight start, without doing shell IO on the main thread.
+        cancelDrainNow();
+        worker.execute(() -> {
+            if (proxy != null) stopCaptureInternal("已停止抓包");
+        });
+        worker.shutdown();
         super.onDestroy();
     }
 
@@ -406,7 +495,7 @@ public final class CaptureService extends Service {
                 .setContentText(text)
                 .setOngoing(true)
                 .setContentIntent(openPi)
-                .addAction(new Notification.Action.Builder(null, "停止并恢复网络", stopPi).build())
+                .addAction(new Notification.Action.Builder(null, "停止并恢复原代理", stopPi).build())
                 .build();
     }
 

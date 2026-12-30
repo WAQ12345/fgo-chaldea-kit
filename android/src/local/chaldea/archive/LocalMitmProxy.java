@@ -50,6 +50,7 @@ public final class LocalMitmProxy {
     private final Listener listener;
     private final SSLSocketFactory upstreamSslFactory;
     private volatile boolean captureAllHosts;
+    private volatile boolean passthroughOnly = false;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private ServerSocket serverSocket;
     private ExecutorService pool;
@@ -74,6 +75,10 @@ public final class LocalMitmProxy {
 
     public void setCaptureAllHosts(boolean all) {
         this.captureAllHosts = all;
+    }
+
+    public void setPassthroughOnly(boolean passthroughOnly) {
+        this.passthroughOnly = passthroughOnly;
     }
 
     public int start(int preferredPort) throws IOException {
@@ -172,7 +177,7 @@ public final class LocalMitmProxy {
                 out.write("HTTP/1.1 200 Connection Established\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
                 out.flush();
 
-                if (FgoPayloadDecoder.shouldMitmHost(host, captureAllHosts)) {
+                if (!passthroughOnly && FgoPayloadDecoder.shouldMitmHost(host, captureAllHosts)) {
                     handleHttpsMitm(client, host, port);
                 } else {
                     handleTcpPassthrough(client, rawIn, out, host, port);
@@ -349,10 +354,10 @@ public final class LocalMitmProxy {
         forwardBody(clientIn, upOut, reqHeaders, reqBodyTee, MAX_REQ_BODY_INSPECT, false);
         upOut.flush();
 
-        String reqBodyPreview = reqBodyTee.size() > 0
+        String reqBodyPreview = (!passthroughOnly && reqBodyTee.size() > 0)
                 ? new String(reqBodyTee.toByteArray(), StandardCharsets.UTF_8)
                 : "";
-        boolean candidate = FgoPayloadDecoder.isToploginRequest(host, path, reqBodyPreview);
+        boolean candidate = !passthroughOnly && FgoPayloadDecoder.isToploginRequest(host, path, reqBodyPreview);
 
         // 2. Read upstream response status line (handle 100 Continue if present)
         String statusLine;

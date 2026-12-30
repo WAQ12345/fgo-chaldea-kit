@@ -8,6 +8,8 @@ capture/adb/*.exe
 capture/adb/*.dll
 dist/
 云盘发布包/
+*.jks
+*.keystore
 **/__pycache__/
 *.pyc
 *.log

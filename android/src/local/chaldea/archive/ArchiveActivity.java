@@ -40,6 +40,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -50,7 +51,7 @@ import org.json.JSONObject;
 
 /**
  * Chaldea Android All-in-One Activity:
- * - Built-in Root read-only FGO toplogin capture control bar (Android 10-16).
+ * - Built-in Root read-only FGO toplogin capture control bar (requires Root permission).
  * - Full offline Chaldea Terminal WebView (only allows public Atlas Academy image CDN when online).
  * - Auto-imports newly captured sanitized toplogin JSON directly into the terminal.
  */
@@ -58,6 +59,7 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
     private static final int OPEN = 1;
     private static final int SAVE = 2;
     private static final int REQ_NOTIF = 3;
+    private static final int MAX_PENDING_SHARES = 8;
     private static final String ORIGIN = "https://archive.invalid/";
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -65,6 +67,10 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
     private ValueCallback<Uri[]> chooser;
     private byte[] pendingSave;
     private volatile boolean pageReady = false;
+    private boolean resumed;
+    private boolean clientFound;
+    private AlertDialog shareDialog;
+    private final ArrayDeque<Intent> shares = new ArrayDeque<>();
 
     private View statusDot;
     private TextView statusLabel;
@@ -106,19 +112,18 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
         root.addView(web, webLp);
         setContentView(root);
 
+        Object retained = getLastNonConfigurationInstance();
+        if (retained instanceof ArrayDeque<?>) {
+            for (Object item : (ArrayDeque<?>) retained) shares.add((Intent) item);
+        } else if (state == null) {
+            enqueueShare(getIntent());
+        }
+        if (Intent.ACTION_SEND.equals(getIntent().getAction())) setIntent(new Intent());
         configureWebView();
         CaptureService.addListener(this);
         refreshBar();
 
-        // Crash safety: if a previous run died while proxy was active, auto-restore network.
-        if (!CaptureService.running) {
-            io.execute(() -> {
-                File sf = CaptureService.getProxySessionFile(this);
-                if (sf.isFile()) {
-                    RootShell.recoverStaleProxy(sf);
-                }
-            });
-        }
+        io.execute(() -> CaptureService.recoverIfIdle(getApplicationContext()));
     }
 
     private View buildCaptureBar() {
@@ -194,7 +199,10 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
 
     private void refreshBar() {
         runOnUiThread(() -> {
-            statusLabel.setText(CaptureService.statusText);
+            if (isFinishing() || isDestroyed()) return;
+            String status = CaptureService.statusText;
+            statusLabel.setText(CaptureService.ROOT_UNCHECKED.equals(status) && !clientFound
+                    ? status + " · 未检测到 FGO" : status);
             toggleBtn.setEnabled(!CaptureService.busy);
             if (CaptureService.busy) {
                 setDotColor(Color.rgb(245, 196, 81));
@@ -218,10 +226,9 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
     }
 
     private void showErrorGuidanceDialog(String err) {
-        boolean isRootErr = err.contains("Root");
-        if (!isRootErr) {
+        if (!CaptureService.rootDenied) {
             new AlertDialog.Builder(this)
-                    .setTitle("抓包未启动")
+                    .setTitle("操作未完成")
                     .setMessage(err)
                     .setPositiveButton("知道了", null)
                     .show();
@@ -239,17 +246,17 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
                             + "3. 返回后点「重试抓包」。")
                     .setPositiveButton("打开 " + rootMgr.label, (d, w) -> FgoAppFinder.launchPackage(this, rootMgr.packageName))
                     .setNeutralButton("重试抓包", (d, w) -> startCaptureNow())
-                    .setNegativeButton("取消", null);
+                    .setNegativeButton("导入已有档案", (d, w) -> openTerminalImportModal());
         } else {
-            b.setTitle("当前手机未 Root，无法本机直抓")
-                    .setMessage("未检测到 Root 权限（系统「应用权限」里没有 Root 开关，开启开发者模式 / USB 调试也不等于 Root）。\n\n"
-                            + "使用方式：\n"
-                            + "1. 已 Root 手机（Magisk / KernelSU / APatch）：请在 Root 管理器 →「超级用户」中给「迦勒底终端」打开授权，然后点「已授权，重试」。\n"
-                            + "2. 未 Root 主力机：推荐用免费 PC 绿色版《FGO 迦勒底数据助手》+ 电脑安卓模拟器（雷电 / MuMu）抓出 JSON，再点下方「导入已有档案」在手机离线查看。")
+            b.setTitle("未获得 Root 授权")
+                    .setMessage("本机抓包需要 Root 授权。你可以直接导入自己的档案，离线查看。")
                     .setPositiveButton("导入已有档案", (d, w) -> openTerminalImportModal())
                     .setNeutralButton("已授权，重试", (d, w) -> startCaptureNow())
                     .setNegativeButton("知道了", null);
         }
+        b.setOnDismissListener(d -> {
+            if (err.equals(CaptureService.lastError)) CaptureService.lastError = "";
+        });
         b.show();
     }
 
@@ -277,7 +284,6 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
         lastShownError = "";
         CaptureService.lastError = "";
         startCaptureService(CaptureService.ACTION_START);
-        notice("正在启动本地抓包…");
     }
 
     private void startCaptureService(String action) {
@@ -326,7 +332,7 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
         box.addView(cbAutoLaunch);
 
         CheckBox cbAutoStop = new CheckBox(this);
-        cbAutoStop.setText("捕获成功后自动停止并恢复网络");
+        cbAutoStop.setText("捕获成功后自动停止并恢复原代理");
         cbAutoStop.setChecked(CaptureService.isAutoStopEnabled(this));
         cbAutoStop.setOnCheckedChangeListener((btn, checked) -> CaptureService.setAutoStopEnabled(this, checked));
         box.addView(cbAutoStop);
@@ -366,11 +372,10 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
         row.addView(btnCert);
 
         Button btnRecover = new Button(this);
-        btnRecover.setText("强制恢复网络");
+        btnRecover.setText("恢复原代理");
         btnRecover.setOnClickListener(v -> {
             Intent i = new Intent(this, CaptureService.class).setAction(CaptureService.ACTION_RECOVER_NETWORK);
             startService(i);
-            notice("正在强制清除系统全局代理…");
         });
         row.addView(btnRecover);
         box.addView(row);
@@ -471,15 +476,7 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
             public void onPageFinished(WebView v, String url) {
                 pageReady = true;
                 consumePendingCapture();
-                Intent i = getIntent();
-                if (!Intent.ACTION_SEND.equals(i.getAction())) return;
-                setIntent(new Intent());
-                new AlertDialog.Builder(ArchiveActivity.this)
-                        .setTitle("导入分享的档案？")
-                        .setMessage("请确认资料来自你自己的游戏记录。解析后仅在本机保存。")
-                        .setNegativeButton("取消", null)
-                        .setPositiveButton("导入", (d, k) -> receiveSharedIntent(i))
-                        .show();
+                presentNextShare();
             }
         });
         try (InputStream in = getAssets().open("index.html")) {
@@ -492,15 +489,61 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
     @Override
     protected void onResume() {
         super.onResume();
+        clientFound = !FgoAppFinder.detectInstalled(this, false).isEmpty();
+        resumed = true;
         refreshBar();
         if (pageReady) consumePendingCapture();
+        presentNextShare();
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        super.onPause();
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        setIntent(intent);
+        enqueueShare(intent);
+        setIntent(Intent.ACTION_SEND.equals(intent.getAction()) ? new Intent() : intent);
         if (pageReady) consumePendingCapture();
+        presentNextShare();
+    }
+
+    @Override
+    public Object onRetainNonConfigurationInstance() {
+        // Only pending requests survive configuration changes. Never serialize archive data to a Bundle.
+        return shares;
+    }
+
+    private void enqueueShare(Intent intent) {
+        if (!Intent.ACTION_SEND.equals(intent.getAction())
+                || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        if (shares.size() >= MAX_PENDING_SHARES) {
+            notice("待确认的分享较多，请稍后重新分享");
+            return;
+        }
+        shares.addLast(intent);
+    }
+
+    private void presentNextShare() {
+        if (!resumed || !pageReady || shares.isEmpty() || shareDialog != null
+                || isFinishing() || isDestroyed()) return;
+        Intent next = shares.getFirst();
+        shareDialog = new AlertDialog.Builder(this)
+                .setTitle("导入分享的档案？")
+                .setMessage("请确认资料来自你自己的游戏记录。解析后仅在本机保存。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("导入", (d, k) -> receiveSharedIntent(next))
+                .create();
+        shareDialog.setOnDismissListener(dialog -> {
+            if (dialog != shareDialog) return;
+            shareDialog = null;
+            shares.removeFirst();
+            presentNextShare();
+        });
+        shareDialog.show();
     }
 
     @Override
@@ -533,7 +576,9 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
                 String text = read(in);
                 String js = "handleImportedFiles([new File([" + JSONObject.quote(text) + "],"
                         + JSONObject.quote(f.getName()) + ")])";
-                runOnUiThread(() -> web.evaluateJavascript(js, null));
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) web.evaluateJavascript(js, null);
+                });
             } catch (Exception e) {
                 runOnUiThread(() -> notice("读取捕获文件失败：" + e.getMessage()));
             }
@@ -565,7 +610,9 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
                 }
                 if (text == null) throw new IOException();
                 final String js = "handleImportedFiles([new File([" + JSONObject.quote(text) + "],'archive.json')])";
-                runOnUiThread(() -> web.evaluateJavascript(js, null));
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) web.evaluateJavascript(js, null);
+                });
             } catch (Exception e) {
                 runOnUiThread(() -> notice("无法读取，请在终端内选择文件"));
             }
@@ -651,6 +698,11 @@ public final class ArchiveActivity extends Activity implements CaptureService.St
     @Override
     public void onDestroy() {
         CaptureService.removeListener(this);
+        if (shareDialog != null) {
+            shareDialog.setOnDismissListener(null);
+            shareDialog.dismiss();
+            shareDialog = null;
+        }
         if (chooser != null) chooser.onReceiveValue(null);
         io.shutdown();
         web.destroy();

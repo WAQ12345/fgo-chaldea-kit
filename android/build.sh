@@ -1,5 +1,5 @@
 #!/bin/sh
-# Standalone Android 10+ (API 29-35) SDK build for Chaldea Capture + Terminal APK.
+# Standalone Android SDK build. Manifest minSdk 26, targetSdk 35. Tested with SDK 36.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -56,7 +56,9 @@ if [ ! -f "$key" ]; then
     -alias "$key_alias" -keyalg RSA -validity 3650 -dname 'CN=Chaldea Local Capture')
 fi
 
-out_apk="dist/chaldea-capture-v1.4.0.apk"
+version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android/AndroidManifest.xml)
+[ -n "$version" ] || { echo "Missing versionName" >&2; exit 1; }
+out_apk="dist/chaldea-capture-v$version.apk"
 "$tools/apksigner" sign --v2-signing-enabled true --v3-signing-enabled true \
   --ks "$key" --ks-pass "pass:$ks_pass" --out "$out_apk" "$work/aligned.apk"
 "$tools/apksigner" verify --verbose "$out_apk"

@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -18,7 +21,7 @@ import org.json.JSONObject;
 
 /**
  * Root shell runner (Magisk / KernelSU / APatch / VMOS / 光速虚拟机),
- * tmpfs+nsenter system CA hot-injector (Android 10-16 including Conscrypt APEX),
+ * tmpfs+nsenter system CA hot-injector,
  * and 5-key conflict-safe global proxy guard with crash recovery.
  */
 public final class RootShell {
@@ -83,7 +86,9 @@ public final class RootShell {
     public static ExecResult runSu(String script, int timeoutSec) {
         String suBin = resolveSuBinary();
         ExecResult first = runSuCommand(new String[]{suBin}, script, timeoutSec);
-        if (first.exitCode == 0 || "NO_SU_BINARY".equals(first.stderr)) {
+        if (first.exitCode == 0
+                || "NO_SU_BINARY".equals(first.stderr)
+                || (first.stderr != null && first.stderr.startsWith("Root 授权超时"))) {
             return first;
         }
         // Fallback for AOSP userdebug / some VM su implementations requiring explicit uid + shell
@@ -141,7 +146,7 @@ public final class RootShell {
         ExecResult idRes = runSu("id && (magisk -v 2>/dev/null; su -v 2>/dev/null; "
                 + "[ -d /data/adb/ksu ] && echo __KSU__; "
                 + "[ -d /data/adb/ap ] && echo __APATCH__; "
-                + "[ -d /data/adb/magisk ] && echo __MAGISK__; true)", 10);
+                + "[ -d /data/adb/magisk ] && echo __MAGISK__; true)", 25);
         if (idRes.exitCode != 0 || !idRes.stdout.contains("uid=0")) {
             String err;
             if ("NO_SU_BINARY".equals(idRes.stderr)) {
@@ -298,26 +303,48 @@ public final class RootShell {
         return s;
     }
 
+    interface SettingsRunner {
+        ExecResult run(String command, int timeout);
+    }
+
+    public enum RestoreResult {
+        NONE(true, "没有待恢复的代理"),
+        RESTORED(true, "原代理已还原并核对"),
+        CONFLICT(false, "代理已被其他应用或用户更改，未覆盖"),
+        INVALID(false, "代理快照异常，未改动系统设置"),
+        INCOMPLETE(false, "代理恢复未确认，请检查系统代理后重试");
+
+        public final boolean safe;
+        public final String message;
+
+        RestoreResult(boolean safe, String message) {
+            this.safe = safe;
+            this.message = message;
+        }
+    }
+
     public static Map<String, String> readProxyState() throws IOException {
+        return readProxyState(RootShell::runSu);
+    }
+
+    private static Map<String, String> readProxyState(SettingsRunner runner) throws IOException {
         StringBuilder cmd = new StringBuilder();
         for (String k : PROXY_KEYS) {
-            cmd.append("printf '%s=%s\\n' '").append(k)
-               .append("' \"$(settings get global ").append(k).append(" 2>/dev/null)\"; ");
+            // printf otherwise masks failures from command substitution.
+            cmd.append("value=$(settings get global ").append(k)
+               .append(") || exit 1; printf '%s=%s\\n' '").append(k).append("' \"$value\"; ");
         }
-        ExecResult res = runSu(cmd.toString(), 10);
-        if (res.exitCode != 0) {
-            throw new IOException("读取系统代理设置失败: " + res.stderr.trim());
+        ExecResult res = runner.run(cmd.toString(), 10);
+        if (res.exitCode != 0 || !res.stderr.trim().isEmpty()) {
+            throw new IOException("读取系统代理设置失败");
         }
         Map<String, String> state = new LinkedHashMap<>();
-        for (String line : res.stdout.split("\\r?\\n")) {
-            int eq = line.indexOf('=');
-            if (eq <= 0) continue;
-            String key = line.substring(0, eq).trim();
-            String val = normalizeProxyValue(line.substring(eq + 1));
-            state.put(key, val);
-        }
-        for (String k : PROXY_KEYS) {
-            if (!state.containsKey(k)) state.put(k, "");
+        String[] lines = res.stdout.split("\\r?\\n");
+        if (lines.length != PROXY_KEYS.length) throw new IOException("代理设置读取不完整");
+        for (int i = 0; i < PROXY_KEYS.length; i++) {
+            String prefix = PROXY_KEYS[i] + "=";
+            if (!lines[i].startsWith(prefix)) throw new IOException("代理设置格式异常");
+            state.put(PROXY_KEYS[i], normalizeProxyValue(lines[i].substring(prefix.length())));
         }
         return state;
     }
@@ -332,8 +359,9 @@ public final class RootShell {
         return m;
     }
 
-    public static void enableLocalProxy(File sessionFile, int port) throws IOException {
-        recoverStaleProxy(sessionFile);
+    public static synchronized void enableLocalProxy(File sessionFile, int port) throws IOException {
+        RestoreResult previous = restoreProxy(sessionFile);
+        if (!previous.safe) throw new IOException(previous.message);
         Map<String, String> orig = readProxyState();
         Map<String, String> planned = plannedProxyState("127.0.0.1", port);
 
@@ -361,73 +389,87 @@ public final class RootShell {
         }
         Map<String, String> verify = readProxyState();
         if (!proxyVal.equals(verify.get("http_proxy"))) {
-            throw new IOException("系统代理读回校验不一致: " + verify.get("http_proxy"));
+            throw new IOException("系统代理读回校验不一致");
         }
     }
 
-    public static boolean restoreProxy(File sessionFile) {
-        if (!sessionFile.isFile()) return true;
-        try {
-            JSONObject rec = new JSONObject(new String(readAll(sessionFile), StandardCharsets.UTF_8));
-            String status = rec.optString("status", "");
-            if (!"active".equals(status) && !"restore_incomplete".equals(status)) {
-                return true;
-            }
-            JSONObject origJson = rec.optJSONObject("original");
-            JSONObject planJson = rec.optJSONObject("planned");
-            Map<String, String> current = readProxyState();
-
-            boolean allOrigEmpty = true;
-            for (String k : PROXY_KEYS) {
-                String origVal = origJson == null ? "" : normalizeProxyValue(origJson.optString(k, ""));
-                String planVal = planJson == null ? "" : normalizeProxyValue(planJson.optString(k, ""));
-                String curVal = normalizeProxyValue(current.get(k));
-                if (!origVal.isEmpty()) allOrigEmpty = false;
-                if (!curVal.equals(planVal) && !curVal.equals(origVal)) {
-                    // External app changed proxy settings; do not clobber.
-                    rec.put("status", "conflict");
-                    writeFileAtomic(sessionFile, rec.toString(2).getBytes(StandardCharsets.UTF_8));
-                    return true;
-                }
-            }
-
-            boolean ok;
-            if (allOrigEmpty) {
-                ok = clearProxyForce();
-            } else {
-                StringBuilder cmd = new StringBuilder();
-                for (String k : PROXY_KEYS) {
-                    String v = origJson == null ? "" : normalizeProxyValue(origJson.optString(k, ""));
-                    if (v.isEmpty()) {
-                        cmd.append("settings delete global ").append(k).append(" ; ");
-                    } else {
-                        String q = "'" + v.replace("'", "'\\''") + "'";
-                        cmd.append("settings put global ").append(k).append(" ").append(q).append(" ; ");
-                    }
-                }
-                ExecResult res = runSu(cmd.toString(), 10);
-                ok = res.exitCode == 0;
-            }
-            rec.put("status", ok ? "restored" : "restore_incomplete");
-            writeFileAtomic(sessionFile, rec.toString(2).getBytes(StandardCharsets.UTF_8));
-            return ok;
-        } catch (Exception e) {
-            return clearProxyForce();
-        }
-    }
-
-    public static boolean recoverStaleProxy(File sessionFile) {
-        return restoreProxy(sessionFile);
-    }
-
-    public static boolean clearProxyForce() {
-        StringBuilder del = new StringBuilder("settings put global http_proxy :0 ; ");
+    private static Map<String, String> snapshotState(JSONObject json) throws Exception {
+        Map<String, String> state = new LinkedHashMap<>();
         for (String k : PROXY_KEYS) {
-            del.append("settings delete global ").append(k).append(" ; ");
+            Object value = json.get(k);
+            if (!(value instanceof String)) throw new IOException("代理快照字段缺失或类型异常");
+            String v = (String) value;
+            if (v.indexOf('\n') >= 0 || v.indexOf('\r') >= 0 || v.indexOf('\0') >= 0
+                    || !normalizeProxyValue(v).equals(v)) throw new IOException("代理快照字段异常");
+            state.put(k, v);
         }
-        del.append("settings delete global http_proxy");
-        ExecResult res = runSu(del.toString(), 10);
-        return res.exitCode == 0;
+        return state;
+    }
+
+    public static synchronized RestoreResult restoreProxy(File sessionFile) {
+        return restoreProxy(sessionFile, RootShell::runSu);
+    }
+
+    static RestoreResult restoreProxy(File sessionFile, SettingsRunner runner) {
+        if (!sessionFile.exists()) return RestoreResult.NONE;
+        JSONObject rec;
+        Map<String, String> original, planned;
+        try {
+            rec = new JSONObject(new String(readAll(sessionFile), StandardCharsets.UTF_8));
+            if (!"1".equals(rec.optString("schema", ""))) return RestoreResult.INVALID;
+            String status = rec.optString("status", "");
+            if ("restored".equals(status)) return RestoreResult.NONE;
+            if (!"active".equals(status) && !"restore_incomplete".equals(status)
+                    && !"conflict".equals(status)) return RestoreResult.INVALID;
+            original = snapshotState(rec.getJSONObject("original"));
+            planned = snapshotState(rec.getJSONObject("planned"));
+            int port = Integer.parseInt(planned.get("global_http_proxy_port"));
+            if (port < 1 || port > 65535 || !planned.equals(plannedProxyState("127.0.0.1", port))) {
+                return RestoreResult.INVALID;
+            }
+        } catch (Exception malformed) {
+            return RestoreResult.INVALID;
+        }
+
+        RestoreResult result;
+        try {
+            result = restoreSettings(runner, original, planned);
+        } catch (IOException readFailure) {
+            result = RestoreResult.INCOMPLETE;
+        }
+        try {
+            String status = result == RestoreResult.RESTORED ? "restored"
+                    : result == RestoreResult.CONFLICT ? "conflict" : "restore_incomplete";
+            if (!status.equals(rec.optString("status", ""))) {
+                rec.put("status", status);
+                writeFileAtomic(sessionFile, rec.toString(2).getBytes(StandardCharsets.UTF_8));
+            }
+            return result;
+        } catch (Exception saveFailure) {
+            return RestoreResult.INCOMPLETE;
+        }
+    }
+
+    private static RestoreResult restoreSettings(SettingsRunner runner, Map<String, String> original,
+            Map<String, String> planned) throws IOException {
+        Map<String, String> current = readProxyState(runner);
+        StringBuilder cmd = new StringBuilder();
+        for (String k : PROXY_KEYS) {
+            String v = original.get(k);
+            if (current.get(k).equals(v)) continue;
+            // Validate all keys before executing any writes, including after partial restoration.
+            if (!current.get(k).equals(planned.get(k))) return RestoreResult.CONFLICT;
+            if (v.isEmpty()) {
+                cmd.append("settings delete global ").append(k);
+            } else {
+                cmd.append("settings put global ").append(k).append(" '")
+                   .append(v.replace("'", "'\\''")).append("'");
+            }
+            cmd.append(" || exit 1; ");
+        }
+        if (cmd.length() == 0) return RestoreResult.RESTORED;
+        if (runner.run(cmd.toString(), 10).exitCode != 0) return RestoreResult.INCOMPLETE;
+        return original.equals(readProxyState(runner)) ? RestoreResult.RESTORED : RestoreResult.INCOMPLETE;
     }
 
     private static byte[] readAll(File f) throws IOException {
@@ -444,11 +486,20 @@ public final class RootShell {
         File parent = f.getParentFile();
         if (parent != null && !parent.exists()) parent.mkdirs();
         File tmp = new File(parent, f.getName() + ".tmp");
-        try (FileOutputStream out = new FileOutputStream(tmp)) {
-            out.write(data);
-        }
-        if (!tmp.renameTo(f)) {
-            throw new IOException("Atomic write failed: " + f);
+        try {
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(data);
+            }
+            try {
+                Files.move(tmp.toPath(), f.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            tmp.delete();
+            throw e;
         }
     }
 }

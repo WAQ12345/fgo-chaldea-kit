@@ -55,7 +55,13 @@ public final class FgoPayloadDecoder {
         if (captureAllHosts) return true;
         if (host == null) return false;
         String low = host.toLowerCase(Locale.US);
-        if (low.contains("log2billions") || low.contains("atlasacademy.io")) {
+        if (low.contains("log2billions")
+                || low.contains("atlasacademy.io")
+                || low.contains("patch-fate")
+                || low.contains("-patch.")
+                || low.contains("line1-log.")
+                || low.contains("dataflow.")
+                || low.startsWith("p.biligame.")) {
             return false;
         }
         for (String kw : MITM_HOST_KEYWORDS) {
